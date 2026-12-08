@@ -15,4 +15,16 @@ fn main() {
     for input in inputs {
         println!("cargo:rerun-if-changed={}", input.display());
     }
+
+    // The settings window is compiled to its own module and included from
+    // `src/settings_window.rs`.
+    let inputs = slint_build::compile_with_output_path(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("ui/settings.slint"),
+        out.join("settings.rs"),
+        slint_build::CompilerConfiguration::new(),
+    )
+    .unwrap();
+    for input in inputs {
+        println!("cargo:rerun-if-changed={}", input.display());
+    }
 }

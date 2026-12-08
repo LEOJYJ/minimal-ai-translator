@@ -2,19 +2,15 @@
 
 //! Thin desktop shell entry point.
 
-slint::include_modules!();
-
 fn main() {
     ait::init_diagnostics();
     if std::env::args().nth(1).as_deref() == Some("--capture") {
         capture_diagnostic();
         return;
     }
-    std::env::set_var("SLINT_BACKEND", "winit-software");
-    let start = std::time::Instant::now();
-    let ui = MainWindow::new().expect("failed to create main window");
-    ait::startup_log_ms(start);
-    ui.run().expect("slint event loop failed");
+    if let Err(error) = ait::app::run() {
+        ait::log_diagnostic(&format!("startup failed: {error}"));
+    }
 }
 
 /// One-shot capture probe for manual acceptance of the UIA and clipboard paths.

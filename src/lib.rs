@@ -4,12 +4,15 @@
 
 use std::time::Instant;
 
+pub mod app;
 pub mod cache;
 pub mod capture;
 pub mod glossary;
 pub mod popup;
 pub mod settings;
+pub mod settings_window;
 pub mod translate;
+pub mod tray;
 pub mod win;
 
 /// Human-readable application name.
