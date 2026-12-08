@@ -51,9 +51,11 @@ impl TranslationCache {
 
     /// Store a translation and evict the oldest rows beyond [`MAX_ENTRIES`].
     pub fn put(&self, key: &str, source: &str, target: &str) -> rusqlite::Result<()> {
+        // v1 stores Unix epoch milliseconds; sharing `cache.db` requires the same
+        // unit, otherwise reused v1 rows always rank newer than new seconds rows.
         let created = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map(|elapsed| elapsed.as_secs() as i64)
+            .map(|elapsed| elapsed.as_millis() as i64)
             .unwrap_or(0);
 
         self.conn.execute(

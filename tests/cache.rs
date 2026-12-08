@@ -43,3 +43,53 @@ fn key(sent: &str) -> String { compute_key(sent, Direction::EnToZh, "m", "u", 0.
     let c = TranslationCache::open(&tmp()).unwrap();
     c.put("k", "s", "t").unwrap(); c.clear().unwrap(); assert_eq!(c.count(), 0);
 }
+
+// Insert rows directly, bypassing `put`, to simulate databases written by other
+// versions (v1 stores `created` as Unix epoch milliseconds).
+fn seed(path: &std::path::Path, rows: impl IntoIterator<Item = (String, i64)>) {
+    let mut conn = rusqlite::Connection::open(path).unwrap();
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, source TEXT, target TEXT, created INTEGER)",
+        [],
+    )
+    .unwrap();
+    let tx = conn.transaction().unwrap();
+    {
+        let mut stmt = tx
+            .prepare("INSERT OR REPLACE INTO cache (key, source, target, created) VALUES (?1, 's', 't', ?2)")
+            .unwrap();
+        for (key, created) in rows {
+            stmt.execute(rusqlite::params![key, created]).unwrap();
+        }
+    }
+    tx.commit().unwrap();
+}
+
+#[test] fn reused_v1_millisecond_db_keeps_new_entry() {
+    let p = tmp();
+    let v1_ms = 1_700_000_000_000i64;
+    seed(&p, (0..MAX_ENTRIES).map(|i| (format!("old{i}"), v1_ms + i)));
+    let c = TranslationCache::open(&p).unwrap();
+    c.put("new", "s", "t").unwrap();
+    assert!(c.get("new").is_some(), "new entry must survive eviction on a v1 DB");
+    assert_eq!(c.count(), MAX_ENTRIES);
+    assert!(c.get("old0").is_none(), "oldest v1 row is evicted instead");
+}
+
+#[test] fn eviction_orders_mixed_timestamp_units() {
+    let p = tmp();
+    // One row in seconds (as future time, so a seconds writer would rank it newest),
+    // the rest in milliseconds. Eviction must compare the numbers, not the units.
+    seed(
+        &p,
+        std::iter::once(("ms-oldest".to_string(), 1_600_000_000_000))
+            .chain(std::iter::once(("seconds-newer".to_string(), 2_000_000_000)))
+            .chain((0..MAX_ENTRIES - 2).map(|i| (format!("ms{i}"), 1_700_000_000_000 + i))),
+    );
+    let c = TranslationCache::open(&p).unwrap();
+    c.put("new", "s", "t").unwrap();
+    assert!(c.get("new").is_some());
+    assert_eq!(c.count(), MAX_ENTRIES);
+    assert!(c.get("seconds-newer").is_none(), "smallest created value goes first");
+    assert!(c.get("ms-oldest").is_some(), "millisecond row is numerically newer");
+}
