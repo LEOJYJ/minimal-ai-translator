@@ -62,6 +62,22 @@ public sealed class PopupController : IDisposable
         _popup?.Hide();
     }
 
+    public bool ContainsCursor()
+    {
+        if (_popup is not { IsVisible: true })
+            return false;
+
+        var cursor = System.Windows.Forms.Cursor.Position;
+        var dpi = VisualTreeHelper.GetDpi(_popup);
+        var left = _popup.Left * dpi.DpiScaleX;
+        var top = _popup.Top * dpi.DpiScaleY;
+        var width = _popup.ActualWidth * dpi.DpiScaleX;
+        var height = _popup.ActualHeight * dpi.DpiScaleY;
+
+        return cursor.X >= left && cursor.X <= left + width
+            && cursor.Y >= top && cursor.Y <= top + height;
+    }
+
     public void Dispose()
     {
         _cts?.Cancel();

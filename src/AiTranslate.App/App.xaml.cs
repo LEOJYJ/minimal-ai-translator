@@ -23,6 +23,7 @@ public partial class App : System.Windows.Application
     private HotkeyManager? _hotkeys;
     private SecretStore? _secrets;
     private AppSettings _settings = new();
+    private AppComposition? _composition;
     private bool _settingsOpen;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -63,12 +64,19 @@ public partial class App : System.Windows.Application
             _settings.Hotkey = string.Empty;
 
         SyncStartupEntry();
+        RebuildComposition();
 
         var listener = new Thread(ListenForSecondInstance) { IsBackground = true };
         listener.Start();
 
         if (_secrets.Load() is null)
             ShowSettings();
+    }
+
+    private void RebuildComposition()
+    {
+        _composition?.Dispose();
+        _composition = new AppComposition(_settings, _secrets?.Load() ?? string.Empty);
     }
 
     private void ListenForSecondInstance()
@@ -82,8 +90,7 @@ public partial class App : System.Windows.Application
 
     private void Translate()
     {
-        // Task 13 replaces this placeholder with selection capture and translation.
-        ShowSettings();
+        _composition?.TranslateSelected();
     }
 
     private void ShowSettings()
@@ -112,6 +119,7 @@ public partial class App : System.Windows.Application
                     _settings.Hotkey = string.Empty;
 
                 SyncStartupEntry();
+                RebuildComposition();
             }
         }
         finally
@@ -141,6 +149,7 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _composition?.Dispose();
         _hotkeys?.Dispose();
         _tray?.Dispose();
         _hwndSource?.Dispose();
