@@ -40,6 +40,11 @@ pub fn startup_log_ms(start: Instant) {
     emit_diagnostic(&line);
 }
 
+/// Print one diagnostic line to stderr (debug) or the attached console (release).
+pub fn log_diagnostic(line: &str) {
+    emit_diagnostic(line);
+}
+
 #[cfg(all(windows, not(debug_assertions)))]
 fn emit_diagnostic(line: &str) {
     use std::io::Write;
