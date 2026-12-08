@@ -1,0 +1,4 @@
+# Stock Cargo aliases cannot invoke shell commands, so `cargo ship` runs a tiny
+# helper binary that executes scripts/build-release.ps1 (build plus size gate).
+[alias]
+ship = "run --bin ship"

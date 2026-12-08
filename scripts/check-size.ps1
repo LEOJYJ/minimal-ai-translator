@@ -1,18 +1,25 @@
+param(
+    [string]$ExePath = ""
+)
+
 $ErrorActionPreference = "Stop"
 
-$exe = Join-Path $PSScriptRoot "..\target\release\ait.exe"
-if (-not (Test-Path $exe)) {
-    Write-Output "FAIL missing binary: $exe"
+if ([string]::IsNullOrEmpty($ExePath)) {
+    $ExePath = Join-Path $PSScriptRoot "..\target\release\ait.exe"
+}
+
+if (-not (Test-Path -LiteralPath $ExePath)) {
+    Write-Output "FAIL missing binary: $ExePath"
     exit 1
 }
 
-$bytes = (Get-Item $exe).Length
-$mb = [math]::Round($bytes / 1MB, 2)
+$bytes = (Get-Item -LiteralPath $ExePath).Length
+$limit = 15 * 1MB
 
-if ($mb -gt 15) {
-    Write-Output "FAIL ${mb}MB > 15MB"
+if ($bytes -gt $limit) {
+    Write-Output ("FAIL {0:N2}MB ({1} bytes) exceeds 15MB budget ({2} bytes)" -f ($bytes / 1MB), $bytes, $limit)
     exit 1
 }
 
-Write-Output "OK ${mb}MB (${bytes} bytes)"
+Write-Output ("OK {0:N2}MB ({1} bytes, budget {2} bytes)" -f ($bytes / 1MB), $bytes, $limit)
 exit 0
