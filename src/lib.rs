@@ -4,6 +4,8 @@
 
 use std::time::Instant;
 
+pub mod translate;
+
 /// Human-readable application name.
 pub const APP_NAME: &str = "AiTranslateTools";
 
