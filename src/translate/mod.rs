@@ -2,5 +2,6 @@
 
 pub mod client;
 pub mod detect;
+pub mod pipeline;
 pub mod prompt;
 pub mod sse;

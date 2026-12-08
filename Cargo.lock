@@ -159,6 +159,7 @@ dependencies = [
 name = "ait"
 version = "2.0.0"
 dependencies = [
+ "raw-window-handle",
  "reqwest",
  "rusqlite",
  "serde",
@@ -4482,6 +4483,7 @@ dependencies = [
  "i-slint-renderer-software",
  "once_cell",
  "pin-weak",
+ "raw-window-handle",
  "slint-macros",
  "vtable",
 ]

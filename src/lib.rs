@@ -7,6 +7,7 @@ use std::time::Instant;
 pub mod cache;
 pub mod capture;
 pub mod glossary;
+pub mod popup;
 pub mod settings;
 pub mod translate;
 pub mod win;
