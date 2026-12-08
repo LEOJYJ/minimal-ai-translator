@@ -4,6 +4,7 @@
 
 use std::time::Instant;
 
+pub mod glossary;
 pub mod translate;
 
 /// Human-readable application name.
