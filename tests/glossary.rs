@@ -35,3 +35,14 @@ fn store(csv: &str) -> GlossaryStore {
         vec![("令牌".into(), "token".into()), ("提示词".into(), "prompt".into())]);
 }
 #[test] fn sha12_is_stable() { assert_eq!(sha12(b"abc"), sha12(b"abc")); assert_eq!(sha12(b"abc").len(), 12); }
+#[test] fn en_to_zh_keeps_repeated_occurrences() {
+    let e = vec![GlossaryEntry { source: "token".into(), target: "令牌".into() }];
+    assert_eq!(match_terms("token token", &e, Direction::EnToZh).len(), 2);
+}
+#[test] fn duplicate_glossary_rows_both_hit() {
+    let e = vec![
+        GlossaryEntry { source: "token".into(), target: "令牌".into() },
+        GlossaryEntry { source: "token".into(), target: "令牌".into() },
+    ];
+    assert_eq!(match_terms("token", &e, Direction::EnToZh).len(), 2);
+}

@@ -109,8 +109,8 @@ fn parse(text: &str) -> Vec<GlossaryEntry> {
 /// boundaries: the characters around a hit must not be alphanumeric or `_`,
 /// mirroring `\b` for English terms. `ZhToEn` searches the `target` column and
 /// reverses the pair, so every result is `(term found in text, replacement)`.
-/// Results are de-duplicated by pair and keep the order of their first
-/// occurrence.
+/// Every occurrence is reported: repeated terms in the text and duplicated
+/// glossary rows each produce a separate pair, ordered by position.
 pub fn match_terms(
     text: &str,
     entries: &[GlossaryEntry],
@@ -149,13 +149,9 @@ pub fn match_terms(
 
     hits.sort_by_key(|(offset, _, _)| *offset);
 
-    let mut result: Vec<(String, String)> = Vec::new();
-    for (_, source, target) in hits {
-        if !result.iter().any(|(s, t)| s == &source && t == &target) {
-            result.push((source, target));
-        }
-    }
-    result
+    hits.into_iter()
+        .map(|(_, source, target)| (source, target))
+        .collect()
 }
 
 /// Return the byte length of the prefix of `hay` that matches `needle`,
