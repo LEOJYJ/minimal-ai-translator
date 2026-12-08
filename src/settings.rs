@@ -125,6 +125,18 @@ pub fn save_secret(path: &Path, api_key: &str) -> std::io::Result<()> {
     std::fs::write(path, protected)
 }
 
+/// Remove the stored API key.
+///
+/// A missing file counts as success, so clearing an already-absent secret is
+/// not an error.
+pub fn clear_secret(path: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
 /// Read and unprotect the API key stored at `path`.
 ///
 /// Returns `None` when the file is missing, unreadable, cannot be unprotected

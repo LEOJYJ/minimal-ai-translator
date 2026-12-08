@@ -11,12 +11,14 @@ use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
+use windows::core::BOOL;
+use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId,
-    PeekMessageW, PostThreadMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
-    MSG, MSLLHOOKSTRUCT, PM_NOREMOVE, WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_QUIT,
+    CallNextHookEx, DispatchMessageW, EnumWindows, GetForegroundWindow, GetMessageW, GetWindowRect,
+    GetWindowThreadProcessId, IsWindowVisible, PeekMessageW, PostThreadMessageW, SetWindowsHookExW,
+    TranslateMessage, UnhookWindowsHookEx, WindowFromPoint, MSG, MSLLHOOKSTRUCT, PM_NOREMOVE,
+    WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_QUIT,
 };
 
 /// Minimum squared distance between button-down and button-up for a drag.
@@ -130,7 +132,13 @@ unsafe extern "system" fn low_level_proc(code: i32, wparam: WPARAM, lparam: LPAR
                 } else {
                     up
                 };
-                if is_drag(down, up) && !foreground_is_self() {
+                // The foreground check alone misses the no-activate popup: a
+                // drag inside it (or ending on it) keeps the foreground in the
+                // other app. Ignore releases over any visible window of ours.
+                if is_drag(down, up)
+                    && !foreground_is_self()
+                    && !point_over_own_window(POINT { x: up.0, y: up.1 })
+                {
                     let callback = CALLBACK.lock().ok().and_then(|slot| slot.clone());
                     if let Some(callback) = callback {
                         callback();
@@ -159,10 +167,74 @@ fn foreground_is_self() -> bool {
         if hwnd.0.is_null() {
             return false;
         }
-        let mut process_id = 0u32;
-        GetWindowThreadProcessId(hwnd, Some(&mut process_id));
-        process_id == std::process::id()
+        window_belongs_to_self(hwnd)
     }
+}
+
+/// Report whether the screen point lies over a visible window of this process.
+///
+/// `WindowFromPoint` finds the popup and the settings window even while they
+/// are not foreground. If it returns no window (for example while a window is
+/// being destroyed), fall back to a rectangle scan of our visible top-level
+/// windows.
+fn point_over_own_window(point: POINT) -> bool {
+    unsafe {
+        let hwnd = WindowFromPoint(point);
+        if !hwnd.0.is_null() {
+            return window_belongs_to_self(hwnd);
+        }
+        point_in_own_rect(point)
+    }
+}
+
+/// Report whether `hwnd` belongs to this process.
+fn window_belongs_to_self(hwnd: HWND) -> bool {
+    let mut process_id = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut process_id)) };
+    process_id == std::process::id()
+}
+
+/// Context for [`rect_probe_proc`].
+struct RectProbe {
+    point: POINT,
+    process_id: u32,
+    hit: bool,
+}
+
+/// `EnumWindows` callback used by [`point_in_own_rect`].
+unsafe extern "system" fn rect_probe_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    let probe = &mut *(lparam.0 as *mut RectProbe);
+    let mut process_id = 0u32;
+    GetWindowThreadProcessId(hwnd, Some(&mut process_id));
+    if process_id == probe.process_id && IsWindowVisible(hwnd).as_bool() {
+        let mut rect = RECT::default();
+        if GetWindowRect(hwnd, &mut rect).is_ok()
+            && probe.point.x >= rect.left
+            && probe.point.x < rect.right
+            && probe.point.y >= rect.top
+            && probe.point.y < rect.bottom
+        {
+            probe.hit = true;
+            return BOOL(0);
+        }
+    }
+    BOOL(1)
+}
+
+/// Rectangle fallback used when `WindowFromPoint` returns no window.
+fn point_in_own_rect(point: POINT) -> bool {
+    let mut probe = RectProbe {
+        point,
+        process_id: std::process::id(),
+        hit: false,
+    };
+    unsafe {
+        let _ = EnumWindows(
+            Some(rect_probe_proc),
+            LPARAM(&mut probe as *mut RectProbe as isize),
+        );
+    }
+    probe.hit
 }
 
 /// Drop the callback so a stale hook cannot fire after a stop.

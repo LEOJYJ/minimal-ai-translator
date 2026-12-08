@@ -18,6 +18,7 @@ use std::time::Duration;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Shell::{
     Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_INFO, NIM_ADD, NIM_DELETE,
     NIM_MODIFY, NOTIFYICONDATAW,
@@ -25,10 +26,10 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
     DispatchMessageW, GetCursorPos, GetMessageW, LoadIconW, PostMessageW, PostQuitMessage,
-    RegisterClassW, SetForegroundWindow, TrackPopupMenu, TranslateMessage, HICON, IDI_APPLICATION,
-    MF_SEPARATOR, MF_STRING, MSG, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE,
-    WINDOW_STYLE, WM_APP, WM_CLOSE, WM_DESTROY, WM_HOTKEY, WM_LBUTTONDBLCLK, WM_NULL, WM_RBUTTONUP,
-    WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
+    PostThreadMessageW, RegisterClassW, SetForegroundWindow, TrackPopupMenu, TranslateMessage,
+    HICON, IDI_APPLICATION, MF_SEPARATOR, MF_STRING, MSG, TPM_NONOTIFY, TPM_RETURNCMD,
+    TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_CLOSE, WM_DESTROY, WM_HOTKEY,
+    WM_LBUTTONDBLCLK, WM_NULL, WM_QUIT, WM_RBUTTONUP, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 use crate::capture::hotkey;
@@ -85,8 +86,25 @@ impl Tray {
         let (command_tx, command_rx) = mpsc::channel();
         let thread = std::thread::spawn(move || run(ready_tx, command_rx, Box::new(on_menu)));
 
-        let (raw_hwnd, installed) = ready_rx.recv_timeout(Duration::from_secs(3)).ok()?;
+        let (raw_hwnd, thread_id, installed) =
+            ready_rx.recv_timeout(Duration::from_secs(3)).ok()?;
         if !installed || raw_hwnd == 0 {
+            if raw_hwnd == 0 {
+                crate::log_diagnostic("tray: failed to create the control window");
+            } else {
+                crate::log_diagnostic("tray: Shell_NotifyIconW failed");
+                // The control thread is already pumping messages. Close its
+                // window so `join` cannot block startup forever; fall back to a
+                // thread quit message if the window is already gone.
+                let hwnd = HWND(raw_hwnd as *mut c_void);
+                let closed =
+                    unsafe { PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) }.is_ok();
+                if !closed {
+                    unsafe {
+                        let _ = PostThreadMessageW(thread_id, WM_QUIT, WPARAM(0), LPARAM(0));
+                    }
+                }
+            }
             let _ = thread.join();
             return None;
         }
@@ -139,10 +157,11 @@ impl Drop for Tray {
 
 /// Control-thread body.
 fn run(
-    ready: Sender<(isize, bool)>,
+    ready: Sender<(isize, u32, bool)>,
     commands: Receiver<Command>,
     on_menu: Box<dyn Fn(Menu) + Send>,
 ) {
+    let thread_id = unsafe { GetCurrentThreadId() };
     let control = Rc::new(Control {
         commands,
         on_menu,
@@ -150,14 +169,14 @@ fn run(
     });
 
     let Some(hwnd) = create_window() else {
-        let _ = ready.send((0, false));
+        let _ = ready.send((0, thread_id, false));
         return;
     };
 
     let icon_added = unsafe { add_icon(hwnd) };
     control.icon_added.set(icon_added);
     CONTROL.with(|slot| *slot.borrow_mut() = Some(control));
-    let _ = ready.send((hwnd.0 as isize, icon_added));
+    let _ = ready.send((hwnd.0 as isize, thread_id, icon_added));
 
     let mut message = MSG::default();
     unsafe {

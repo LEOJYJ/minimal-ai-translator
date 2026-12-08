@@ -199,7 +199,7 @@ impl AppState {
                 }
                 *self.tray.borrow_mut() = Some(tray);
             }
-            None => crate::log_diagnostic("tray: failed to create the control window"),
+            None => crate::log_diagnostic("tray: unavailable, continuing without tray and hotkey"),
         }
 
         self.sync_release_hook();
@@ -376,6 +376,11 @@ impl AppState {
                 self.settings_status(&format!("Key 保存失败：{error}"));
                 return;
             }
+        } else if let Err(error) = settings::clear_secret(&settings::secret_path()) {
+            // An emptied field must clear the stored key, otherwise the next
+            // launch silently reloads the old one.
+            self.settings_status(&format!("Key 清除失败：{error}"));
+            return;
         }
 
         *self.settings.borrow_mut() = settings;
