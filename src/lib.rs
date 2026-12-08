@@ -7,7 +7,9 @@ use std::time::Instant;
 pub mod cache;
 pub mod capture;
 pub mod glossary;
+pub mod settings;
 pub mod translate;
+pub mod win;
 
 /// Human-readable application name.
 pub const APP_NAME: &str = "AiTranslateTools";
