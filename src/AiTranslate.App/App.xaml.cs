@@ -101,7 +101,11 @@ public partial class App : System.Windows.Application
         _settingsOpen = true;
         try
         {
-            var window = new SettingsWindow(_settings, _secrets?.Load() ?? string.Empty, AppPaths.SettingsDir)
+            var window = new SettingsWindow(
+                _settings,
+                _secrets?.Load() ?? string.Empty,
+                AppPaths.SettingsDir,
+                _composition is null ? null : _composition.ClearCache)
             {
                 Topmost = true,
                 ShowActivated = true,

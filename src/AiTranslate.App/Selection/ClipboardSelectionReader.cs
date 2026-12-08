@@ -18,7 +18,7 @@ public sealed class ClipboardSelectionReader : ISelectionReader
     public string? ReadSelectedText()
     {
         var backup = new ClipboardBackup();
-        var payload = backup.Save();
+        backup.Save();
         var sequenceBefore = GetClipboardSequenceNumber();
 
         try
@@ -42,8 +42,7 @@ public sealed class ClipboardSelectionReader : ISelectionReader
         }
         finally
         {
-            if (payload.HasAnyContent)
-                backup.Restore();
+            backup.Restore();
         }
     }
 

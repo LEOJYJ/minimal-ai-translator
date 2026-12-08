@@ -110,7 +110,7 @@ public sealed class PopupController : IDisposable
 
         _streaming = true;
         _hideTimer.Stop();
-        popup.SetStatus("翻译中…");
+        popup.BeginStream();
 
         try
         {
@@ -136,11 +136,12 @@ public sealed class PopupController : IDisposable
         }
         catch (OperationCanceledException)
         {
-            return;
+            if (!ct.IsCancellationRequested)
+                popup.SetError("网络超时");
         }
         catch (Exception ex)
         {
-            popup.SetError(ShortestLine(ex.Message));
+            popup.SetError(MapError(ex));
         }
         finally
         {
@@ -150,6 +151,16 @@ public sealed class PopupController : IDisposable
                 _hideTimer.Start();
             }
         }
+    }
+
+    private static string MapError(Exception exception)
+    {
+        var message = ShortestLine(exception.Message);
+        if (message.Contains("401", StringComparison.Ordinal) || message.Contains("403", StringComparison.Ordinal))
+            return "Key 或地址无效";
+        if (message.Contains("429", StringComparison.Ordinal))
+            return "限流";
+        return message;
     }
 
     private static string ShortestLine(string message)

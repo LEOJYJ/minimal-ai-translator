@@ -8,25 +8,28 @@ namespace AiTranslate.App.Selection;
 
 public sealed class ClipboardBackup : IClipboardBackup
 {
-    private IDataObject? _original;
+    private IDataObject? _snapshot;
     private ClipboardPayload _payload = ClipboardPayload.Empty;
 
     public ClipboardPayload Save()
     {
-        _original = null;
+        _snapshot = null;
         _payload = ClipboardPayload.Empty;
 
+        IDataObject? original;
         try
         {
-            _original = Clipboard.GetDataObject();
+            original = Clipboard.GetDataObject();
         }
         catch (ExternalException)
         {
             return _payload;
         }
 
-        if (_original is null)
+        if (original is null)
             return _payload;
+
+        _snapshot = SnapshotAllFormats(original);
 
         string? text = null;
         string[]? files = null;
@@ -34,7 +37,7 @@ public sealed class ClipboardBackup : IClipboardBackup
 
         try
         {
-            text = _original.GetData(DataFormats.UnicodeText) as string;
+            text = original.GetData(DataFormats.UnicodeText) as string;
         }
         catch (ExternalException)
         {
@@ -42,7 +45,7 @@ public sealed class ClipboardBackup : IClipboardBackup
 
         try
         {
-            files = _original.GetData(DataFormats.FileDrop) as string[];
+            files = original.GetData(DataFormats.FileDrop) as string[];
         }
         catch (ExternalException)
         {
@@ -50,7 +53,10 @@ public sealed class ClipboardBackup : IClipboardBackup
 
         try
         {
-            hasImage = _original.GetDataPresent(DataFormats.Bitmap);
+            hasImage = original.GetDataPresent(DataFormats.Bitmap)
+                       || original.GetDataPresent("PNG", autoConvert: false)
+                       || original.GetDataPresent("DeviceIndependentBitmap", autoConvert: false)
+                       || original.GetDataPresent("DIB", autoConvert: false);
         }
         catch (ExternalException)
         {
@@ -62,20 +68,21 @@ public sealed class ClipboardBackup : IClipboardBackup
 
     public void Restore()
     {
-        if (!_payload.HasAnyContent)
-            return;
-
-        if (_original is not null)
+        if (_snapshot is not null)
         {
             try
             {
-                Clipboard.SetDataObject(_original, true);
-                return;
+                Clipboard.SetDataObject(_snapshot, true);
             }
-            catch (ExternalException)
+            catch (Exception ex) when (ex is ExternalException or COMException)
             {
             }
+
+            return;
         }
+
+        if (!_payload.HasText && !_payload.HasFiles)
+            return;
 
         try
         {
@@ -85,13 +92,10 @@ public sealed class ClipboardBackup : IClipboardBackup
             if (_payload.HasFiles)
                 data.SetData(DataFormats.FileDrop, _payload.Files!);
 
-            if (_payload.HasText || _payload.HasFiles)
-            {
-                Clipboard.SetDataObject(data, true);
-                return;
-            }
+            Clipboard.SetDataObject(data, true);
+            return;
         }
-        catch (ExternalException)
+        catch (Exception ex) when (ex is ExternalException or COMException)
         {
         }
 
@@ -101,9 +105,47 @@ public sealed class ClipboardBackup : IClipboardBackup
             {
                 Clipboard.SetText(_payload.Text!);
             }
-            catch (ExternalException)
+            catch (Exception ex) when (ex is ExternalException or COMException)
             {
             }
         }
+    }
+
+    private static IDataObject? SnapshotAllFormats(IDataObject original)
+    {
+        string[] formats;
+        try
+        {
+            formats = original.GetFormats(autoConvert: false);
+        }
+        catch (Exception ex) when (ex is ExternalException or COMException)
+        {
+            formats = Array.Empty<string>();
+        }
+
+        if (formats.Length == 0)
+            return null;
+
+        var snapshot = new DataObject();
+        var copied = false;
+
+        foreach (var format in formats)
+        {
+            try
+            {
+                var data = original.GetData(format, autoConvert: false);
+                if (data is null)
+                    continue;
+
+                snapshot.SetData(format, data);
+                copied = true;
+            }
+            catch (Exception ex) when (ex is ExternalException or COMException or InvalidOperationException)
+            {
+                // 延迟渲染或自定义格式取不到数据时跳过单个格式，其余照常保存。
+            }
+        }
+
+        return copied ? snapshot : null;
     }
 }

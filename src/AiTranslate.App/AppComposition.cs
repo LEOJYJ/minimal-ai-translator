@@ -1,6 +1,6 @@
 using System.IO;
 using System.Net.Http;
-using System.Windows;
+using System.Runtime.InteropServices;
 using AiTranslate.App.Popup;
 using AiTranslate.App.Selection;
 using AiTranslate.Core.Cache;
@@ -14,6 +14,8 @@ namespace AiTranslate.App;
 
 public sealed class AppComposition : IDisposable
 {
+    private const int MinDragPixelsSquared = 16;
+
     private readonly SelectionCapture _capture;
     private readonly MouseHook _mouseHook = new();
     private readonly TranslationCache _cache;
@@ -46,30 +48,9 @@ public sealed class AppComposition : IDisposable
         SetReleaseToTranslate(settings.ReleaseToTranslate);
     }
 
-    public void TranslateSelected()
-    {
-        string? text;
-        try
-        {
-            text = _capture.Capture();
-        }
-        catch
-        {
-            return;
-        }
+    public void TranslateSelected() => CaptureAndShow(releaseMode: false);
 
-        if (text is null)
-            return;
-
-        var now = DateTime.UtcNow;
-        if (!SelectionFilter.ShouldTranslate(
-                text, _lastText, now - _lastAt, Settings.MinSelectionLength, Settings.MaxSelectionLength))
-            return;
-
-        _lastText = text;
-        _lastAt = now;
-        Popup.Show(text);
-    }
+    public void ClearCache() => _cache.Clear();
 
     public void SetReleaseToTranslate(bool enabled)
     {
@@ -87,8 +68,42 @@ public sealed class AppComposition : IDisposable
         _http.Dispose();
     }
 
-    private void OnLeftButtonUp(object? sender, EventArgs e)
+    private void CaptureAndShow(bool releaseMode)
     {
+        string? text;
+        try
+        {
+            text = _capture.Capture();
+        }
+        catch
+        {
+            return;
+        }
+
+        if (text is null)
+            return;
+
+        var now = DateTime.UtcNow;
+        var accepted = releaseMode
+            ? SelectionFilter.ShouldTranslate(
+                text, _lastText, now - _lastAt, Settings.MinSelectionLength, Settings.MaxSelectionLength)
+            : SelectionFilter.ForHotkey(text, Settings.MinSelectionLength);
+
+        if (!accepted)
+            return;
+
+        _lastText = text;
+        _lastAt = now;
+        Popup.Show(text);
+    }
+
+    private void OnLeftButtonUp(object? sender, MouseGestureEventArgs e)
+    {
+        var dx = e.Up.X - e.Down.X;
+        var dy = e.Up.Y - e.Down.Y;
+        if (dx * dx + dy * dy < MinDragPixelsSquared)
+            return;
+
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
         if (dispatcher is null)
             return;
@@ -98,7 +113,26 @@ public sealed class AppComposition : IDisposable
             if (Popup.ContainsCursor())
                 return;
 
-            TranslateSelected();
+            if (ForegroundBelongsToSelf())
+                return;
+
+            CaptureAndShow(releaseMode: true);
         });
     }
+
+    private static bool ForegroundBelongsToSelf()
+    {
+        var hwnd = GetForegroundWindow();
+        if (hwnd == IntPtr.Zero)
+            return false;
+
+        GetWindowThreadProcessId(hwnd, out var processId);
+        return processId == (uint)Environment.ProcessId;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 }

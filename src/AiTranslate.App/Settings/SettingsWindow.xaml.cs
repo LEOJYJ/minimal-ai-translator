@@ -13,17 +13,19 @@ namespace AiTranslate.App.Settings;
 public partial class SettingsWindow : Window
 {
     private readonly string _settingsDir;
+    private readonly Action? _clearCache;
 
     public AppSettings Settings { get; private set; }
 
     public string ApiKey { get; private set; }
 
-    public SettingsWindow(AppSettings settings, string apiKey, string settingsDir)
+    public SettingsWindow(AppSettings settings, string apiKey, string settingsDir, Action? clearCache = null)
     {
         InitializeComponent();
         Settings = settings;
         ApiKey = apiKey;
         _settingsDir = settingsDir;
+        _clearCache = clearCache;
 
         TxBaseUrl.Text = settings.BaseUrl;
         PbKey.Password = apiKey;
@@ -53,12 +55,10 @@ public partial class SettingsWindow : Window
     {
         try
         {
-            var path = Path.Combine(_settingsDir, "cache.db");
-            if (File.Exists(path))
-                File.Delete(path);
+            _clearCache?.Invoke();
             LblStatus.Text = "缓存已清空。";
         }
-        catch (IOException ex)
+        catch (Exception ex)
         {
             LblStatus.Text = "清空失败：" + ex.Message;
         }

@@ -50,7 +50,19 @@ public partial class TranslatePopup : Window
         LockButton.Content = "锁定";
     }
 
-    public void Append(string delta) => TranslationBox.AppendText(delta);
+    public void BeginStream()
+    {
+        TranslationBox.Text = string.Empty;
+        StatusBlock.Text = "翻译中…";
+        CachedBadge.Visibility = Visibility.Collapsed;
+        TruncatedBadge.Visibility = Visibility.Collapsed;
+    }
+
+    public void Append(string delta)
+    {
+        TranslationBox.AppendText(delta);
+        TranslationBox.ScrollToEnd();
+    }
 
     public void SetCached() => CachedBadge.Visibility = Visibility.Visible;
 
