@@ -42,13 +42,18 @@ pub enum TranslateError {
 
 impl TranslateError {
     /// Fixed, user-facing copy for this error.
-    pub fn user_message(&self) -> &'static str {
+    ///
+    /// Timeout and transport failures share the fixed `网络超时` copy. Other
+    /// non-success HTTP statuses show the first body line when the server sent
+    /// one, otherwise `HTTP {code}`.
+    pub fn user_message(&self) -> String {
         match self {
-            TranslateError::Timeout => "网络超时",
-            TranslateError::Unauthorized => "Key 或地址无效",
-            TranslateError::RateLimited => "限流",
-            TranslateError::Http(..) => "服务返回错误",
-            TranslateError::Network(_) => "网络连接失败",
+            TranslateError::Timeout => "网络超时".to_string(),
+            TranslateError::Unauthorized => "Key 或地址无效".to_string(),
+            TranslateError::RateLimited => "限流".to_string(),
+            TranslateError::Http(_, line) if !line.is_empty() => line.clone(),
+            TranslateError::Http(code, _) => format!("HTTP {code}"),
+            TranslateError::Network(_) => "网络超时".to_string(),
         }
     }
 }

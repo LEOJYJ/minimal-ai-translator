@@ -12,6 +12,12 @@ fn serve(status: &'static str, body: &'static str) -> String {
     });
     format!("http://{addr}/v1")
 }
+fn closed_port_base() -> String {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = l.local_addr().unwrap();
+    drop(l);
+    format!("http://{addr}/v1")
+}
 fn cfg(base: String) -> ClientConfig { ClientConfig { base_url: base, api_key: "k".into(), model: "m".into(), temperature: 0.2, proxy: None } }
 #[test] fn streams_two_deltas() {
     let body = "data: {\"choices\":[{\"delta\":{\"content\":\"你\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"好\"}}]}\n\ndata: [DONE]\n\n";
@@ -28,6 +34,22 @@ fn cfg(base: String) -> ClientConfig { ClientConfig { base_url: base, api_key: "
     assert_eq!(TranslateError::Timeout.user_message(), "网络超时");
     assert_eq!(TranslateError::Unauthorized.user_message(), "Key 或地址无效");
     assert_eq!(TranslateError::RateLimited.user_message(), "限流");
+    assert_eq!(TranslateError::Network("refused".into()).user_message(), "网络超时");
+}
+#[test] fn http_error_surfaces_first_body_line() {
+    let mut none = |_: &str| {};
+    let err = stream_chat(&cfg(serve("500 Internal Server Error", "boom\nsecond line")), "s", "u", &AtomicU64::new(0), 0, &mut none).unwrap_err();
+    assert!(matches!(&err, TranslateError::Http(500, _)));
+    assert_eq!(err.user_message(), "boom");
+}
+#[test] fn http_error_without_body_falls_back_to_code() {
+    assert_eq!(TranslateError::Http(500, String::new()).user_message(), "HTTP 500");
+}
+#[test] fn connect_failure_maps_to_timeout_copy() {
+    let mut none = |_: &str| {};
+    let err = stream_chat(&cfg(closed_port_base()), "s", "u", &AtomicU64::new(0), 0, &mut none).unwrap_err();
+    assert!(matches!(err, TranslateError::Network(_)));
+    assert_eq!(err.user_message(), "网络超时");
 }
 #[test] fn pick_proxy_prefers_https_then_http() {
     assert_eq!(pick_proxy("http=1.1.1.1:80;https=2.2.2.2:8443").as_deref(), Some("http://2.2.2.2:8443"));
