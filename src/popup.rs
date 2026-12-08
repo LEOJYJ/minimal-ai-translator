@@ -13,7 +13,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use slint::{ComponentHandle, Timer, TimerMode};
-use windows::Win32::Foundation::{HANDLE, HWND, POINT};
+use windows::Win32::Foundation::{HANDLE, HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST,
 };
@@ -23,9 +23,9 @@ use windows::Win32::System::DataExchange::{
 use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, SetForegroundWindow, SetWindowLongPtrW,
-    SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, SetForegroundWindow,
+    SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SWP_NOZORDER, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
 
 use crate::capture::clipboard::CF_UNICODETEXT;
@@ -64,6 +64,8 @@ struct Shared {
     locked: Cell<bool>,
     pending_show: Cell<bool>,
     attach_attempts: Cell<u32>,
+    drag_x: Cell<f32>,
+    drag_y: Cell<f32>,
     buffer: RefCell<String>,
     retry: RefCell<Option<Box<dyn Fn()>>>,
     attach_timer: Timer,
@@ -91,6 +93,8 @@ impl Popup {
             locked: Cell::new(false),
             pending_show: Cell::new(false),
             attach_attempts: Cell::new(0),
+            drag_x: Cell::new(0.0),
+            drag_y: Cell::new(0.0),
             buffer: RefCell::new(String::new()),
             retry: RefCell::new(None),
             attach_timer: Timer::default(),
@@ -362,6 +366,49 @@ impl Shared {
         }
     }
 
+    /// Move the locked popup by a logical-pixel pointer delta.
+    ///
+    /// The delta is scaled to the window DPI and accumulated so sub-pixel moves
+    /// are not lost. `SWP_NOACTIVATE` keeps focus in the previous app and
+    /// `SWP_NOZORDER` keeps the popup topmost.
+    fn drag_by(self: &Rc<Self>, dx: f32, dy: f32) {
+        if !self.locked.get() {
+            return;
+        }
+        let raw = self.hwnd.get();
+        if raw == 0 {
+            return;
+        }
+        let hwnd = HWND(raw as *mut core::ffi::c_void);
+        let dpi = unsafe { GetDpiForWindow(hwnd) };
+        let scale = if dpi == 0 { 1.0 } else { dpi as f32 / 96.0 };
+        let pending_x = self.drag_x.get() + dx * scale;
+        let pending_y = self.drag_y.get() + dy * scale;
+        let step_x = pending_x.trunc();
+        let step_y = pending_y.trunc();
+        self.drag_x.set(pending_x - step_x);
+        self.drag_y.set(pending_y - step_y);
+        if step_x == 0.0 && step_y == 0.0 {
+            return;
+        }
+
+        let mut rect = RECT::default();
+        if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
+            return;
+        }
+        unsafe {
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                rect.left + step_x as i32,
+                rect.top + step_y as i32,
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+        }
+    }
+
     fn activate(self: &Rc<Self>) {
         let raw = self.hwnd.get();
         if raw == 0 {
@@ -455,6 +502,13 @@ fn wire(shared: &Rc<Shared>) {
     shared.ui.on_close_clicked(move || {
         if let Some(shared) = weak.upgrade() {
             shared.hide();
+        }
+    });
+
+    let weak = Rc::downgrade(shared);
+    shared.ui.on_drag_delta(move |dx, dy| {
+        if let Some(shared) = weak.upgrade() {
+            shared.drag_by(dx, dy);
         }
     });
 }

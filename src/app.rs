@@ -121,14 +121,17 @@ fn build_state(instance: InstanceGuard) -> Result<Rc<AppState>, String> {
     let _ = std::fs::create_dir_all(&dir);
     let settings = settings::load(&dir);
     let api_key = settings::load_secret(&settings::secret_path()).unwrap_or_default();
-    let cache = TranslationCache::open(&settings::cache_path()).ok();
+    let (cache, cache_degraded) = TranslationCache::open_with_fallback(&settings::cache_path());
+    if cache_degraded {
+        crate::log_diagnostic("cache: degraded mode, cache.db could not be opened");
+    }
     let popup = Popup::new().ok_or_else(|| "无法创建翻译浮窗".to_string())?;
 
     let state = Rc::new(AppState {
         settings: RefCell::new(settings),
         api_key: RefCell::new(api_key),
         popup,
-        cache,
+        cache: Some(cache),
         cancel: Arc::new(AtomicU64::new(0)),
         tray: RefCell::new(None),
         mouse_hook: RefCell::new(None),
@@ -281,18 +284,14 @@ impl AppState {
         let text = text.to_string();
         std::thread::spawn(move || {
             let mut sink = |update: Update| Event::Translation { id, update }.post();
-            match TranslationCache::open(&settings::cache_path()) {
-                Ok(cache) => {
-                    let glossary = GlossaryStore::load(&settings::glossary_path());
-                    Pipeline::new(cache, glossary, cfg)
-                        .translate(&text, forced, &cancel, id, &mut sink);
-                }
-                Err(_) => Event::Translation {
-                    id,
-                    update: Update::Error("缓存不可用".to_string()),
-                }
-                .post(),
+            let (cache, degraded) = TranslationCache::open_with_fallback(&settings::cache_path());
+            if degraded {
+                crate::log_diagnostic(
+                    "cache: degraded mode, translation continues without persistence",
+                );
             }
+            let glossary = GlossaryStore::load(&settings::glossary_path());
+            Pipeline::new(cache, glossary, cfg).translate(&text, forced, &cancel, id, &mut sink);
         });
     }
 

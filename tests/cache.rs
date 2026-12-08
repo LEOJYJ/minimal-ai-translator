@@ -44,6 +44,29 @@ fn key(sent: &str) -> String { compute_key(sent, Direction::EnToZh, "m", "u", 0.
     c.put("k", "s", "t").unwrap(); c.clear().unwrap(); assert_eq!(c.count(), 0);
 }
 
+#[test] fn corrupt_database_falls_back_and_stays_usable() {
+    let p = tmp();
+    std::fs::write(&p, b"this is not a sqlite database").unwrap();
+    let (c, degraded) = TranslationCache::open_with_fallback(&p);
+    assert!(degraded, "a corrupt database must report degraded mode");
+    c.put(&key("hello"), "hello", "你好").unwrap();
+    assert_eq!(c.get(&key("hello")).as_deref(), Some("你好"));
+    assert!(c.clear().is_ok(), "clearing a recovered cache must succeed");
+    let replaced = std::fs::read(&p).map(|bytes| bytes.starts_with(b"SQLite format 3\0")).unwrap_or(false);
+    assert!(replaced || !p.exists(), "corrupt file must be replaced or removed");
+}
+
+#[test] fn fallback_constructor_keeps_persistence_when_healthy() {
+    let p = tmp();
+    let (c, degraded) = TranslationCache::open_with_fallback(&p);
+    assert!(!degraded, "a healthy database is not degraded");
+    c.put("k", "s", "t").unwrap();
+    drop(c);
+    let (c, degraded) = TranslationCache::open_with_fallback(&p);
+    assert!(!degraded);
+    assert_eq!(c.get("k").as_deref(), Some("t"));
+}
+
 // Insert rows directly, bypassing `put`, to simulate databases written by other
 // versions (v1 stores `created` as Unix epoch milliseconds).
 fn seed(path: &std::path::Path, rows: impl IntoIterator<Item = (String, i64)>) {

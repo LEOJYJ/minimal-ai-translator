@@ -2,16 +2,18 @@
 //!
 //! The fallback forces Ctrl+C, but it only trusts the result when the clipboard
 //! sequence number changed. It snapshots the clipboard first and restores that
-//! snapshot only when nobody else touched the clipboard after the copy. Any
-//! format that cannot be snapshotted (or that carries a GDI handle) aborts the
-//! fallback before Ctrl+C, so the original clipboard is left untouched.
+//! snapshot only when nobody else touched the clipboard after the copy. A
+//! clipboard that carries images, files, GDI handles or HTML is refused before
+//! Ctrl+C, so the original clipboard is left untouched.
 
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::{HANDLE, HGLOBAL};
+use windows::core::w;
+use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData,
-    GetClipboardSequenceNumber, IsClipboardFormatAvailable, OpenClipboard, SetClipboardData,
+    GetClipboardSequenceNumber, IsClipboardFormatAvailable, OpenClipboard,
+    RegisterClipboardFormatW, SetClipboardData,
 };
 use windows::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
@@ -24,13 +26,29 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 /// Clipboard format for UTF-16 text.
 pub const CF_UNICODETEXT: u32 = 13;
 
-/// Formats that carry GDI handles instead of global memory blocks.
-const GDI_FORMATS: [u32; 4] = [
+/// Formats that cannot be snapshotted safely: GDI handles, images, files.
+const BLOCKED_FORMATS: [u32; 7] = [
     2,  // CF_BITMAP
     3,  // CF_METAFILEPICT
     9,  // CF_PALETTE
     14, // CF_ENHMETAFILE
+    8,  // CF_DIB
+    17, // CF_DIBV5
+    15, // CF_HDROP
 ];
+
+/// Returns the registered clipboard format for HTML fragments.
+fn html_clipboard_format() -> u32 {
+    unsafe { RegisterClipboardFormatW(w!("HTML Format")) }
+}
+
+/// Decide whether the clipboard fallback may run on this clipboard content.
+///
+/// Only text-only clipboards are safe to snapshot: image, file and HTML
+/// formats cannot be restored faithfully, so the fallback must not touch them.
+pub fn fallback_allowed(formats: &[u32], has_html: bool) -> bool {
+    !has_html && !formats.iter().any(|format| BLOCKED_FORMATS.contains(format))
+}
 
 /// Modifier keys that must be released before synthesizing Ctrl+C.
 const MODIFIER_KEYS: [VIRTUAL_KEY; 5] = [VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN];
@@ -182,40 +200,59 @@ fn wait_for_sequence_change(seq_before: u32) -> u32 {
     current
 }
 
-/// Snapshot every clipboard format, aborting on GDI formats or read failures.
+/// Snapshot every clipboard format, aborting on unsafe formats or read failures.
 unsafe fn snapshot_clipboard() -> Option<ClipboardSnapshot> {
     if !open_clipboard() {
         return None;
     }
-    let snapshot = (|| {
-        let mut entries = Vec::new();
-        let mut format = 0u32;
-        loop {
-            format = EnumClipboardFormats(format);
-            if format == 0 {
-                break;
-            }
-            if GDI_FORMATS.contains(&format) {
-                return None;
-            }
-            let handle = GetClipboardData(format).ok()?;
-            let global = HGLOBAL(handle.0);
-            let size = GlobalSize(global);
-            if size == 0 {
-                return None;
-            }
-            let ptr = GlobalLock(global) as *const u8;
-            if ptr.is_null() {
-                return None;
-            }
-            let bytes = std::slice::from_raw_parts(ptr, size).to_vec();
-            let _ = GlobalUnlock(global);
-            entries.push(ClipboardEntry { format, bytes });
-        }
-        Some(ClipboardSnapshot { entries })
-    })();
+    let snapshot = snapshot_locked();
     let _ = CloseClipboard();
     snapshot
+}
+
+/// Snapshot the clipboard while it is open.
+///
+/// The format check runs before any data is read, so a refused clipboard is
+/// left exactly as it was.
+unsafe fn snapshot_locked() -> Option<ClipboardSnapshot> {
+    let formats = clipboard_formats();
+    let html = html_clipboard_format();
+    let has_html = html != 0 && formats.contains(&html);
+    if !fallback_allowed(&formats, has_html) {
+        return None;
+    }
+
+    let mut entries = Vec::with_capacity(formats.len());
+    for format in formats {
+        let handle = GetClipboardData(format).ok()?;
+        let global = HGLOBAL(handle.0);
+        let size = GlobalSize(global);
+        if size == 0 {
+            return None;
+        }
+        let ptr = GlobalLock(global) as *const u8;
+        if ptr.is_null() {
+            return None;
+        }
+        let bytes = std::slice::from_raw_parts(ptr, size).to_vec();
+        let _ = GlobalUnlock(global);
+        entries.push(ClipboardEntry { format, bytes });
+    }
+    Some(ClipboardSnapshot { entries })
+}
+
+/// Enumerate every format currently on the open clipboard.
+unsafe fn clipboard_formats() -> Vec<u32> {
+    let mut formats = Vec::new();
+    let mut format = 0u32;
+    loop {
+        format = EnumClipboardFormats(format);
+        if format == 0 {
+            break;
+        }
+        formats.push(format);
+    }
+    formats
 }
 
 /// Read `CF_UNICODETEXT` from the current clipboard.
@@ -247,27 +284,64 @@ unsafe fn read_unicode_text() -> Option<String> {
 }
 
 /// Put a previously captured snapshot back on the clipboard.
+///
+/// Every captured format gets an allocated block before the clipboard is
+/// emptied, so an allocation failure never leaves the user with no clipboard.
+/// A failed `SetClipboardData` skips that format and keeps restoring the rest.
 unsafe fn restore_clipboard(snapshot: &ClipboardSnapshot) {
-    if !open_clipboard() {
+    let blocks = build_blocks(snapshot);
+    if blocks.is_empty() {
         return;
     }
-    let restored = (|| {
-        EmptyClipboard().ok()?;
-        for entry in &snapshot.entries {
-            let size = entry.bytes.len().max(1);
-            let global = GlobalAlloc(GMEM_MOVEABLE, size).ok()?;
-            let ptr = GlobalLock(global) as *mut u8;
-            if ptr.is_null() {
-                return None;
-            }
-            std::ptr::copy_nonoverlapping(entry.bytes.as_ptr(), ptr, entry.bytes.len());
-            let _ = GlobalUnlock(global);
-            SetClipboardData(entry.format, Some(HANDLE(global.0))).ok()?;
+    if !open_clipboard() {
+        free_blocks(blocks);
+        return;
+    }
+    if EmptyClipboard().is_err() {
+        free_blocks(blocks);
+        let _ = CloseClipboard();
+        return;
+    }
+    for (format, global) in blocks {
+        if SetClipboardData(format, Some(HANDLE(global.0))).is_err() {
+            let _ = GlobalFree(Some(global));
         }
-        Some(())
-    })();
-    let _ = restored;
+    }
     let _ = CloseClipboard();
+}
+
+/// Allocate one movable global block per captured format.
+unsafe fn build_blocks(snapshot: &ClipboardSnapshot) -> Vec<(u32, HGLOBAL)> {
+    let mut blocks = Vec::with_capacity(snapshot.entries.len());
+    for entry in &snapshot.entries {
+        if let Some(global) = alloc_global(&entry.bytes) {
+            blocks.push((entry.format, global));
+        }
+    }
+    blocks
+}
+
+/// Copy `bytes` into a new movable global block.
+unsafe fn alloc_global(bytes: &[u8]) -> Option<HGLOBAL> {
+    let size = bytes.len().max(1);
+    let global = GlobalAlloc(GMEM_MOVEABLE, size).ok()?;
+    let ptr = GlobalLock(global) as *mut u8;
+    if ptr.is_null() {
+        let _ = GlobalFree(Some(global));
+        return None;
+    }
+    std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr, bytes.len());
+    let _ = GlobalUnlock(global);
+    Some(global)
+}
+
+/// Release blocks that were never handed to the clipboard.
+fn free_blocks(blocks: Vec<(u32, HGLOBAL)>) {
+    for (_, global) in blocks {
+        unsafe {
+            let _ = GlobalFree(Some(global));
+        }
+    }
 }
 
 /// Open the clipboard, retrying briefly while another process holds it.

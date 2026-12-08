@@ -1,4 +1,4 @@
-use ait::capture::clipboard::{accept_after_copy, text_from_utf16_bytes};
+use ait::capture::clipboard::{accept_after_copy, fallback_allowed, text_from_utf16_bytes};
 use ait::capture::uia::{is_full_value_selection, normalize_selected};
 
 #[test]
@@ -18,6 +18,28 @@ fn full_value_selection_detected_only_when_equal() {
 fn unchanged_sequence_rejects_stale_clipboard() {
     assert!(!accept_after_copy(7, 7));
     assert!(accept_after_copy(7, 8));
+}
+
+#[test]
+fn text_only_clipboard_allows_fallback() {
+    assert!(fallback_allowed(&[], false));
+    assert!(fallback_allowed(&[13], false));
+    assert!(fallback_allowed(&[13, 16, 7], false));
+}
+
+#[test]
+fn image_and_handle_formats_block_fallback() {
+    for format in [2u32, 3, 9, 14, 8, 17, 15] {
+        assert!(
+            !fallback_allowed(&[13, format], false),
+            "format {format} must block the clipboard fallback"
+        );
+    }
+}
+
+#[test]
+fn html_format_blocks_fallback() {
+    assert!(!fallback_allowed(&[13], true));
 }
 
 #[test]

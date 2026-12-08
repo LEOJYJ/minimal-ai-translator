@@ -33,10 +33,38 @@ impl TranslationCache {
         }
 
         let conn = Connection::open(path)?;
-        conn.execute(
-            "CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, source TEXT, target TEXT, created INTEGER)",
-            [],
-        )?;
+        init_schema(&conn)?;
+        Ok(Self { conn })
+    }
+
+    /// Open the cache, recovering from a corrupt or locked database file.
+    ///
+    /// Returns `(cache, degraded)`. `degraded` is `true` whenever the first
+    /// open failed, including when the file was recreated successfully. If the
+    /// retry also fails, the cache runs in memory so translation keeps working
+    /// without persistence.
+    pub fn open_with_fallback(path: &Path) -> (Self, bool) {
+        match Self::open(path) {
+            Ok(cache) => (cache, false),
+            Err(_) => {
+                let _ = std::fs::remove_file(path);
+                match Self::open(path) {
+                    Ok(cache) => (cache, true),
+                    // A memory database is the last resort; only memory
+                    // exhaustion can make it fail.
+                    Err(_) => (
+                        Self::open_in_memory().expect("in-memory SQLite cache"),
+                        true,
+                    ),
+                }
+            }
+        }
+    }
+
+    /// Open a non-persistent cache in memory.
+    fn open_in_memory() -> rusqlite::Result<Self> {
+        let conn = Connection::open_in_memory()?;
+        init_schema(&conn)?;
         Ok(Self { conn })
     }
 
@@ -85,6 +113,15 @@ impl TranslationCache {
         self.conn.execute("DELETE FROM cache", [])?;
         Ok(())
     }
+}
+
+/// Create the cache table when it does not exist yet.
+fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, source TEXT, target TEXT, created INTEGER)",
+        [],
+    )?;
+    Ok(())
 }
 
 /// Build the v1-compatible cache key for one translation request.
