@@ -47,15 +47,15 @@ export component PopupWindow inherits Window {
     in-out property <bool> source-expanded: false;
 
     property <bool> drag-active: false;
-    property <length> drag-last-x: 0px;
-    property <length> drag-last-y: 0px;
 
     callback copy-clicked();
     callback retry-clicked();
     callback lock-clicked();
     callback activate-clicked();
     callback close-clicked();
-    callback drag-delta(dx: length, dy: length);
+    callback drag-started();
+    callback drag-moved();
+    callback drag-ended();
 
     Rectangle {
         x: 0;
@@ -77,32 +77,6 @@ export component PopupWindow inherits Window {
             pointer-event(event) => {
                 if (event.kind == PointerEventKind.down) {
                     root.activate-clicked();
-                }
-            }
-        }
-
-        // A locked popup can be dragged from inert space without activating it.
-        // Disabled while unlocked, so clicks reach the activation area above.
-        drag-area := TouchArea {
-            x: 0;
-            y: 0;
-            width: 100%;
-            height: 100%;
-            enabled: root.locked;
-            pointer-event(event) => {
-                if (event.kind == PointerEventKind.down) {
-                    root.drag-active = true;
-                    root.drag-last-x = drag-area.mouse-x;
-                    root.drag-last-y = drag-area.mouse-y;
-                } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
-                    root.drag-active = false;
-                }
-            }
-            moved => {
-                if (root.drag-active) {
-                    root.drag-delta(drag-area.mouse-x - root.drag-last-x, drag-area.mouse-y - root.drag-last-y);
-                    root.drag-last-x = drag-area.mouse-x;
-                    root.drag-last-y = drag-area.mouse-y;
                 }
             }
         }
@@ -170,6 +144,32 @@ export component PopupWindow inherits Window {
                 font-size: 10px;
                 horizontal-alignment: center;
                 vertical-alignment: center;
+            }
+        }
+
+        // Locked popup drag handle: the header band only. Declared last in the
+        // band so it wins input there. Disabled while unlocked, so the
+        // activation backdrop and the source-row expander keep working.
+        TouchArea {
+            x: 0;
+            y: 0;
+            width: 100%;
+            height: source-label.height + 44px;
+            enabled: root.locked;
+            mouse-cursor: grab;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    root.drag-active = true;
+                    root.drag-started();
+                } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                    root.drag-active = false;
+                    root.drag-ended();
+                }
+            }
+            moved => {
+                if (root.drag-active) {
+                    root.drag-moved();
+                }
             }
         }
 

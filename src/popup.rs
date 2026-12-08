@@ -64,8 +64,9 @@ struct Shared {
     locked: Cell<bool>,
     pending_show: Cell<bool>,
     attach_attempts: Cell<u32>,
-    drag_x: Cell<f32>,
-    drag_y: Cell<f32>,
+    drag_active: Cell<bool>,
+    drag_cursor: Cell<(i32, i32)>,
+    drag_window: Cell<(i32, i32)>,
     buffer: RefCell<String>,
     retry: RefCell<Option<Box<dyn Fn()>>>,
     attach_timer: Timer,
@@ -93,8 +94,9 @@ impl Popup {
             locked: Cell::new(false),
             pending_show: Cell::new(false),
             attach_attempts: Cell::new(0),
-            drag_x: Cell::new(0.0),
-            drag_y: Cell::new(0.0),
+            drag_active: Cell::new(false),
+            drag_cursor: Cell::new((0, 0)),
+            drag_window: Cell::new((0, 0)),
             buffer: RefCell::new(String::new()),
             retry: RefCell::new(None),
             attach_timer: Timer::default(),
@@ -366,12 +368,12 @@ impl Shared {
         }
     }
 
-    /// Move the locked popup by a logical-pixel pointer delta.
+    /// Record the screen-space drag anchor for a locked popup.
     ///
-    /// The delta is scaled to the window DPI and accumulated so sub-pixel moves
-    /// are not lost. `SWP_NOACTIVATE` keeps focus in the previous app and
-    /// `SWP_NOZORDER` keeps the popup topmost.
-    fn drag_by(self: &Rc<Self>, dx: f32, dy: f32) {
+    /// Both the cursor and the window top-left are physical screen pixels, so
+    /// moving the window during the drag does not change the reference frame.
+    fn drag_start(self: &Rc<Self>) {
+        self.drag_active.set(false);
         if !self.locked.get() {
             return;
         }
@@ -380,33 +382,57 @@ impl Shared {
             return;
         }
         let hwnd = HWND(raw as *mut core::ffi::c_void);
-        let dpi = unsafe { GetDpiForWindow(hwnd) };
-        let scale = if dpi == 0 { 1.0 } else { dpi as f32 / 96.0 };
-        let pending_x = self.drag_x.get() + dx * scale;
-        let pending_y = self.drag_y.get() + dy * scale;
-        let step_x = pending_x.trunc();
-        let step_y = pending_y.trunc();
-        self.drag_x.set(pending_x - step_x);
-        self.drag_y.set(pending_y - step_y);
-        if step_x == 0.0 && step_y == 0.0 {
-            return;
-        }
-
+        let mut cursor = POINT::default();
         let mut rect = RECT::default();
-        if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
+        unsafe {
+            if GetCursorPos(&mut cursor).is_err() || GetWindowRect(hwnd, &mut rect).is_err() {
+                return;
+            }
+        }
+        self.drag_cursor.set((cursor.x, cursor.y));
+        self.drag_window.set((rect.left, rect.top));
+        self.drag_active.set(true);
+    }
+
+    /// Place the window at the screen-anchored drag position.
+    ///
+    /// `SWP_NOACTIVATE` keeps focus in the previous app and `SWP_NOZORDER`
+    /// keeps the popup topmost. No DPI scaling is needed: both the anchor and
+    /// the live cursor are physical pixels.
+    fn drag_move(self: &Rc<Self>) {
+        if !self.locked.get() || !self.drag_active.get() {
             return;
         }
+        let raw = self.hwnd.get();
+        if raw == 0 {
+            return;
+        }
+        let mut cursor = POINT::default();
+        if unsafe { GetCursorPos(&mut cursor) }.is_err() {
+            return;
+        }
+        let (x, y) = drag_target(
+            self.drag_cursor.get(),
+            self.drag_window.get(),
+            (cursor.x, cursor.y),
+        );
+        let hwnd = HWND(raw as *mut core::ffi::c_void);
         unsafe {
             let _ = SetWindowPos(
                 hwnd,
                 None,
-                rect.left + step_x as i32,
-                rect.top + step_y as i32,
+                x,
+                y,
                 0,
                 0,
                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
             );
         }
+    }
+
+    /// End a drag and drop the anchor.
+    fn drag_end(self: &Rc<Self>) {
+        self.drag_active.set(false);
     }
 
     fn activate(self: &Rc<Self>) {
@@ -506,11 +532,43 @@ fn wire(shared: &Rc<Shared>) {
     });
 
     let weak = Rc::downgrade(shared);
-    shared.ui.on_drag_delta(move |dx, dy| {
+    shared.ui.on_drag_started(move || {
         if let Some(shared) = weak.upgrade() {
-            shared.drag_by(dx, dy);
+            shared.drag_start();
         }
     });
+
+    let weak = Rc::downgrade(shared);
+    shared.ui.on_drag_moved(move || {
+        if let Some(shared) = weak.upgrade() {
+            shared.drag_move();
+        }
+    });
+
+    let weak = Rc::downgrade(shared);
+    shared.ui.on_drag_ended(move || {
+        if let Some(shared) = weak.upgrade() {
+            shared.drag_end();
+        }
+    });
+}
+
+/// Compute the popup top-left for a screen-anchored drag.
+///
+/// `anchor_cursor` and `cursor` are cursor screen positions, `anchor_window`
+/// the window top-left at drag start. All values are physical pixels; the
+/// result is clamped so extreme cursor positions cannot overflow.
+pub fn drag_target(
+    anchor_cursor: (i32, i32),
+    anchor_window: (i32, i32),
+    cursor: (i32, i32),
+) -> (i32, i32) {
+    let x = anchor_window.0 as i64 + (cursor.0 as i64 - anchor_cursor.0 as i64);
+    let y = anchor_window.1 as i64 + (cursor.1 as i64 - anchor_cursor.1 as i64);
+    (
+        x.clamp(i32::MIN as i64, i32::MAX as i64) as i32,
+        y.clamp(i32::MIN as i64, i32::MAX as i64) as i32,
+    )
 }
 
 /// Replace line breaks so the single-line source row stays one line.
