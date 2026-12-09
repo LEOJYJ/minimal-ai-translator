@@ -1,0 +1,16 @@
+// Smoke shell for the Rust rewrite: dark window with a Chinese render check.
+
+export component MainWindow inherits Window {
+    title: "AiTranslate";
+    width: 480px;
+    height: 260px;
+    background: #1e1e1e;
+
+    Text {
+        x: 24px;
+        y: 24px;
+        text: "中文渲染检查：你好，世界";
+        color: #f0f0f0;
+        font-size: 18px;
+    }
+}

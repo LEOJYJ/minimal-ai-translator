@@ -1,0 +1,257 @@
+// Non-activating translation popup: dark rounded card, 440x300.
+
+component PopupButton inherits Rectangle {
+    in property <string> label;
+    callback clicked();
+
+    width: 56px;
+    height: 26px;
+    border-radius: 4px;
+    background: #2a2d31;
+    border-width: 1px;
+    border-color: #3a3f45;
+
+    Text {
+        width: 100%;
+        height: 100%;
+        text: root.label;
+        color: #e6e6e6;
+        font-size: 11px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component PopupWindow inherits Window {
+    title: "AiTranslate";
+    width: 440px;
+    height: 300px;
+    background: transparent;
+    no-frame: true;
+    always-on-top: true;
+    forward-focus: key-scope;
+
+    in-out property <string> source-text;
+    in-out property <string> result-text;
+    in-out property <string> status-text;
+    in-out property <string> error-text;
+    in-out property <bool> cached-visible: false;
+    in-out property <bool> truncated-visible: false;
+    in-out property <bool> locked: false;
+    in-out property <bool> source-expanded: false;
+
+    property <bool> drag-active: false;
+
+    callback copy-clicked();
+    callback retry-clicked();
+    callback lock-clicked();
+    callback activate-clicked();
+    callback close-clicked();
+    callback drag-started();
+    callback drag-moved();
+    callback drag-ended();
+
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        background: #181A1DF2;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: #FFFFFF33;
+        clip: true;
+
+        // Any click on inert space asks the host to activate the window for keys.
+        TouchArea {
+            x: 0;
+            y: 0;
+            width: 100%;
+            height: 100%;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    root.activate-clicked();
+                }
+            }
+        }
+
+        source-label := Text {
+            x: 12px;
+            y: 12px;
+            width: parent.width - 24px;
+            height: root.source-expanded ? 56px : 16px;
+            text: root.source-text;
+            color: #b0b0b0;
+            font-size: 12px;
+            overflow: elide;
+            wrap: root.source-expanded ? word-wrap : no-wrap;
+            vertical-alignment: top;
+        }
+
+        TouchArea {
+            x: 0;
+            y: 0;
+            width: 100%;
+            height: source-label.height + 24px;
+            clicked => {
+                root.source-expanded = !root.source-expanded;
+                root.activate-clicked();
+            }
+        }
+
+        // 缓存 badge
+        Rectangle {
+            x: 12px;
+            y: source-label.height + 20px;
+            width: 34px;
+            height: 16px;
+            border-radius: 4px;
+            background: #2e7d32;
+            visible: root.cached-visible;
+
+            Text {
+                width: 100%;
+                height: 100%;
+                text: "缓存";
+                color: #ffffff;
+                font-size: 10px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        // 已截断 badge
+        Rectangle {
+            x: 52px;
+            y: source-label.height + 20px;
+            width: 46px;
+            height: 16px;
+            border-radius: 4px;
+            background: #8d6e00;
+            visible: root.truncated-visible;
+
+            Text {
+                width: 100%;
+                height: 100%;
+                text: "已截断";
+                color: #ffffff;
+                font-size: 10px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        // Locked popup drag handle: the header band only. Declared last in the
+        // band so it wins input there. Disabled while unlocked, so the
+        // activation backdrop and the source-row expander keep working.
+        TouchArea {
+            x: 0;
+            y: 0;
+            width: 100%;
+            height: source-label.height + 44px;
+            enabled: root.locked;
+            mouse-cursor: grab;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    root.drag-active = true;
+                    root.drag-started();
+                } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                    root.drag-active = false;
+                    root.drag-ended();
+                }
+            }
+            moved => {
+                if (root.drag-active) {
+                    root.drag-moved();
+                }
+            }
+        }
+
+        Flickable {
+            x: 12px;
+            y: source-label.height + 46px;
+            width: parent.width - 24px;
+            height: parent.height - self.y - 52px;
+            content-width: self.width;
+            content-height: result-label.height;
+
+            result-label := Text {
+                width: parent.width;
+                text: root.result-text;
+                color: #f0f0f0;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+        }
+
+        Rectangle {
+            x: 12px;
+            y: 248px;
+            width: parent.width - 24px;
+            height: 1px;
+            background: #FFFFFF22;
+        }
+
+        Text {
+            x: 12px;
+            y: 256px;
+            width: 208px;
+            height: 24px;
+            text: root.error-text != "" ? root.error-text : root.status-text;
+            color: root.error-text != "" ? #ff8a80 : #9aa0a6;
+            font-size: 11px;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+
+        PopupButton {
+            x: parent.width - 12px - 76px;
+            y: 256px;
+            width: 76px;
+            label: root.locked ? "取消锁定" : "锁定";
+            clicked => {
+                root.lock-clicked();
+            }
+        }
+
+        PopupButton {
+            x: parent.width - 12px - 76px - 6px - 56px;
+            y: 256px;
+            label: "重试";
+            clicked => {
+                root.retry-clicked();
+            }
+        }
+
+        PopupButton {
+            x: parent.width - 12px - 76px - 6px - 56px - 6px - 56px;
+            y: 256px;
+            label: "复制";
+            clicked => {
+                root.copy-clicked();
+            }
+        }
+
+        key-scope := FocusScope {
+            KeyBinding {
+                keys: @keys(Escape);
+                activated => {
+                    root.close-clicked();
+                }
+            }
+            KeyBinding {
+                keys: @keys(Control + C);
+                activated => {
+                    root.copy-clicked();
+                }
+            }
+        }
+    }
+}
+
