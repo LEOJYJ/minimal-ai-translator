@@ -29,6 +29,7 @@ export component SettingsWindow inherits Window {
     in-out property <bool> release-to-translate: false;
     in-out property <bool> launch-at-login: false;
     in-out property <string> proxy;
+    in-out property <string> popup-seconds;
     in-out property <string> status-text;
     in-out property <bool> testing: false;
 
@@ -124,6 +125,16 @@ export component SettingsWindow inherits Window {
                         height: 32px;
                         text <=> root.proxy;
                         placeholder-text: "留空使用系统代理";
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    FieldLabel { dark: root.dark; text: "停留时间"; }
+                    LineEdit {
+                        height: 32px;
+                        text <=> root.popup-seconds;
+                        placeholder-text: "8（秒，0 = 不自动关闭）";
                     }
                 }
 

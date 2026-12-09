@@ -126,6 +126,7 @@ fn build_state(instance: InstanceGuard) -> Result<Rc<AppState>, String> {
         crate::log_diagnostic("cache: degraded mode, cache.db could not be opened");
     }
     let popup = Popup::new().ok_or_else(|| "无法创建翻译浮窗".to_string())?;
+    popup.set_auto_hide_seconds(settings.popup_seconds);
 
     let state = Rc::new(AppState {
         settings: RefCell::new(settings),
@@ -384,6 +385,8 @@ impl AppState {
 
         *self.settings.borrow_mut() = settings;
         *self.api_key.borrow_mut() = api_key;
+        self.popup
+            .set_auto_hide_seconds(self.settings.borrow().popup_seconds);
 
         let spec = self.settings.borrow().hotkey.clone();
         let mut failed = false;

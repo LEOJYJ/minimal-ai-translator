@@ -1,4 +1,4 @@
-use ait::settings::{load, save, load_secret, save_secret, Settings};
+use ait::settings::{load, save, load_secret, save_secret, parse_popup_seconds, Settings};
 use ait::translate::detect::Direction;
 fn dir() -> std::path::PathBuf {
     let d = std::env::temp_dir().join(format!("ait-set-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
@@ -14,6 +14,25 @@ fn dir() -> std::path::PathBuf {
     assert_eq!(s.forced_direction, None);
     assert_eq!((s.min_selection_length, s.max_selection_length), (2, 500));
     assert_eq!(s.proxy, "");
+    assert_eq!(s.popup_seconds, 8);
+}
+#[test] fn popup_seconds_defaults_for_older_files_and_roundtrips() {
+    let d = dir();
+    std::fs::write(d.join("settings.json"), r#"{"Model":"m"}"#).unwrap();
+    assert_eq!(load(&d).popup_seconds, 8);
+    let s = Settings { popup_seconds: 30, ..Settings::default() };
+    save(&s, &d).unwrap();
+    assert!(std::fs::read_to_string(d.join("settings.json")).unwrap().contains("\"PopupSeconds\""));
+    assert_eq!(load(&d).popup_seconds, 30);
+}
+#[test] fn popup_seconds_parsing() {
+    assert_eq!(parse_popup_seconds("0").unwrap(), 0);
+    assert_eq!(parse_popup_seconds(" 15 ").unwrap(), 15);
+    assert_eq!(parse_popup_seconds("600").unwrap(), 600);
+    assert!(parse_popup_seconds("601").is_err());
+    assert!(parse_popup_seconds("-1").is_err());
+    assert!(parse_popup_seconds("abc").is_err());
+    assert!(parse_popup_seconds("").is_err());
 }
 #[test] fn save_writes_pascal_case_and_roundtrips() {
     let d = dir();

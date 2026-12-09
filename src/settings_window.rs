@@ -10,7 +10,7 @@ use std::rc::Rc;
 use slint::ComponentHandle;
 
 use crate::capture::hotkey::is_valid_hotkey;
-use crate::settings::{glossary_path, Settings};
+use crate::settings::{glossary_path, parse_popup_seconds, Settings};
 use crate::translate::client::ClientConfig;
 use crate::translate::detect::Direction;
 
@@ -111,6 +111,7 @@ impl SettingsWindow {
         ui.set_release_to_translate(settings.release_to_translate);
         ui.set_launch_at_login(settings.launch_at_login);
         ui.set_proxy(settings.proxy.as_str().into());
+        ui.set_popup_seconds(settings.popup_seconds.to_string().as_str().into());
         ui.set_status_text("".into());
         ui.set_testing(false);
         let _ = ui.show();
@@ -279,5 +280,6 @@ fn read_settings(ui: &SettingsWindowUi, base: &Settings) -> Result<Settings, Str
         min_selection_length: base.min_selection_length,
         max_selection_length: base.max_selection_length,
         proxy: ui.get_proxy().trim().to_string(),
+        popup_seconds: parse_popup_seconds(&ui.get_popup_seconds())?,
     })
 }

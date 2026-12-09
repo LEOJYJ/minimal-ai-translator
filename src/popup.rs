@@ -38,7 +38,7 @@ mod ui {
 use ui::PopupWindow;
 
 /// Delay before the popup hides itself after the last update.
-const AUTO_HIDE: Duration = Duration::from_secs(8);
+const DEFAULT_AUTO_HIDE: Duration = Duration::from_secs(8);
 
 /// Foreground-window poll interval.
 const FOREGROUND_POLL: Duration = Duration::from_millis(600);
@@ -67,6 +67,7 @@ struct Shared {
     drag_active: Cell<bool>,
     drag_cursor: Cell<(i32, i32)>,
     drag_window: Cell<(i32, i32)>,
+    auto_hide: Cell<Option<Duration>>,
     buffer: RefCell<String>,
     retry: RefCell<Option<Box<dyn Fn()>>>,
     attach_timer: Timer,
@@ -97,6 +98,7 @@ impl Popup {
             drag_active: Cell::new(false),
             drag_cursor: Cell::new((0, 0)),
             drag_window: Cell::new((0, 0)),
+            auto_hide: Cell::new(Some(DEFAULT_AUTO_HIDE)),
             buffer: RefCell::new(String::new()),
             retry: RefCell::new(None),
             attach_timer: Timer::default(),
@@ -163,6 +165,20 @@ impl Popup {
     /// Whether the popup is currently visible.
     pub fn is_visible(&self) -> bool {
         self.shared.ui.window().is_visible()
+    }
+
+    /// Set how long the popup stays visible after the last update.
+    ///
+    /// `0` keeps it open until the user closes it.
+    pub fn set_auto_hide_seconds(&self, seconds: u32) {
+        self.shared.auto_hide.set(if seconds == 0 {
+            None
+        } else {
+            Some(Duration::from_secs(u64::from(seconds)))
+        });
+        if self.is_visible() {
+            self.shared.arm_hide();
+        }
     }
 
     /// Register the action run by the 重试 button. The result is cleared before
@@ -250,8 +266,12 @@ impl Shared {
             self.hide_timer.stop();
             return;
         }
+        let Some(delay) = self.auto_hide.get() else {
+            self.hide_timer.stop();
+            return;
+        };
         let weak = Rc::downgrade(self);
-        self.hide_timer.start(TimerMode::SingleShot, AUTO_HIDE, move || {
+        self.hide_timer.start(TimerMode::SingleShot, delay, move || {
             if let Some(shared) = weak.upgrade() {
                 if !shared.locked.get() {
                     shared.hide();

@@ -45,6 +45,9 @@ pub struct Settings {
     pub max_selection_length: usize,
     /// HTTP proxy URL; empty means no proxy.
     pub proxy: String,
+    /// Seconds the popup stays visible after a result finishes; 0 keeps it open
+    /// until the user closes it.
+    pub popup_seconds: u32,
 }
 
 impl Default for Settings {
@@ -60,8 +63,28 @@ impl Default for Settings {
             min_selection_length: 2,
             max_selection_length: 500,
             proxy: String::new(),
+            popup_seconds: DEFAULT_POPUP_SECONDS,
         }
     }
+}
+
+/// Default popup auto-hide delay, matching the previous fixed behaviour.
+pub const DEFAULT_POPUP_SECONDS: u32 = 8;
+/// Upper bound accepted by [`parse_popup_seconds`].
+pub const MAX_POPUP_SECONDS: u32 = 600;
+
+/// Parse the settings-window text for the popup auto-hide delay.
+///
+/// `0` keeps the popup open until the user closes it.
+pub fn parse_popup_seconds(raw: &str) -> Result<u32, String> {
+    let value: u32 = raw
+        .trim()
+        .parse()
+        .map_err(|_| "停留时间必须是 0-600 的整数（0 表示不自动关闭）".to_string())?;
+    if value > MAX_POPUP_SECONDS {
+        return Err("停留时间必须是 0-600 的整数（0 表示不自动关闭）".to_string());
+    }
+    Ok(value)
 }
 
 impl Settings {
