@@ -53,7 +53,7 @@ token,词元
 powershell -ExecutionPolicy Bypass -File scripts/build-msi.ps1
 ```
 
-产物：`dist/AiTranslate-2.0.1-x64.msi`（约 5.8MB）。
+产物：`dist/AiTranslate-2.0.2-x64.msi`（约 5.8MB）。
 
 - 按用户安装，不需要管理员权限；程序装到 `%LOCALAPPDATA%\Programs\AiTranslate`，开始菜单创建快捷方式。
 - 卸载不删除 `%APPDATA%\AiTranslateTools` 里的设置、术语表和缓存。
@@ -94,7 +94,7 @@ cargo ship
 
 | 指标 | 实测值 |
 | --- | --- |
-| exe 体积 | 11.57MB（12,135,936 字节），预算 15MB |
+| exe 体积 | 11.60MB（12,164,608 字节），预算 15MB |
 | 私有内存（启动后空闲 5s） | 3.50–3.56MB |
 | 工作集（启动后空闲 5s） | 17.34–17.40MB |
 | 冷启动（3 次取中位） | 46ms（45 / 46 / 476ms） |

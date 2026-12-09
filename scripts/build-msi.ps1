@@ -23,7 +23,7 @@ try {
 
     $dist = Join-Path (Get-Location) "dist"
     New-Item -ItemType Directory -Force -Path $dist | Out-Null
-    $msi = Join-Path $dist "AiTranslate-2.0.1-x64.msi"
+    $msi = Join-Path $dist "AiTranslate-2.0.2-x64.msi"
 
     & wix build -arch x64 installer\ait.wxs -o $msi -d ReleaseDir=target\release -ext WixToolset.UI.wixext
     if ($LASTEXITCODE -ne 0) {

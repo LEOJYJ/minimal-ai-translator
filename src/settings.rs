@@ -104,6 +104,24 @@ pub fn secret_path() -> PathBuf {
     data_dir().join(SECRET_FILE)
 }
 
+/// Whether Windows is set to dark mode for applications.
+///
+/// Slint's built-in widgets follow the system palette; the settings window
+/// switches its own background and text colours to match.
+pub fn system_uses_dark_theme() -> bool {
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_READ};
+    use winreg::RegKey;
+
+    RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey_with_flags(
+            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+            KEY_READ,
+        )
+        .and_then(|key| key.get_value::<u32, _>("AppsUseLightTheme"))
+        .map(|light| light == 0)
+        .unwrap_or(false)
+}
+
 /// Path of the glossary CSV file.
 pub fn glossary_path() -> PathBuf {
     data_dir().join(GLOSSARY_FILE)

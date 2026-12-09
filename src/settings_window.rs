@@ -67,6 +67,7 @@ impl SettingsWindow {
     /// Build the window hidden. Returns `None` when Slint cannot create it.
     pub fn new() -> Option<Self> {
         let ui = SettingsWindowUi::new().ok()?;
+        ui.set_dark(crate::settings::system_uses_dark_theme());
         let shared = Rc::new(Shared {
             ui,
             base: RefCell::new(Settings::default()),

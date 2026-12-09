@@ -1,18 +1,24 @@
 // Settings window for the Rust rewrite.
 
-import { Button, CheckBox, ComboBox, LineEdit } from "std-widgets.slint";
+import { Button, CheckBox, ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
 
 component FieldLabel inherits Text {
+    in property <bool> dark: false;
     width: 92px;
     font-size: 13px;
     vertical-alignment: center;
+    color: dark ? #d8dce2 : #1a1a1a;
 }
 
 export component SettingsWindow inherits Window {
     title: "AiTranslate 设置";
     width: 560px;
     height: 640px;
-    background: #f4f4f4;
+    background: root.dark ? #1e1e1e : #f4f4f4;
+
+    // Follows the system light/dark setting so the built-in widgets and our own
+    // text share one palette.
+    in property <bool> dark: false;
 
     in-out property <string> base-url;
     in-out property <string> api-key;
@@ -40,117 +46,129 @@ export component SettingsWindow inherits Window {
             text: "AiTranslate 设置";
             font-size: 20px;
             font-weight: 700;
-            color: #1a1a1a;
+            color: root.dark ? #f0f0f0 : #1a1a1a;
         }
 
-        HorizontalLayout {
-            spacing: 8px;
-            FieldLabel { text: "接口地址"; }
-            LineEdit {
-                text <=> root.base-url;
-                placeholder-text: "https://api.openai.com/v1";
+        // Fields live in a scroll view so the footer buttons stay reachable at
+        // any DPI scale or window height.
+        ScrollView {
+            VerticalLayout {
+                spacing: 10px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    FieldLabel { dark: root.dark; text: "接口地址"; }
+                    LineEdit {
+                        height: 32px;
+                        text <=> root.base-url;
+                        placeholder-text: "https://api.openai.com/v1";
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    FieldLabel { dark: root.dark; text: "API Key"; }
+                    LineEdit {
+                        height: 32px;
+                        text <=> root.api-key;
+                        input-type: password;
+                        placeholder-text: "sk-…";
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    FieldLabel { dark: root.dark; text: "模型"; }
+                    LineEdit {
+                        height: 32px;
+                        text <=> root.model;
+                        placeholder-text: "gpt-4o-mini";
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    FieldLabel { dark: root.dark; text: "温度"; }
+                    LineEdit {
+                        height: 32px;
+                        text <=> root.temperature;
+                        placeholder-text: "0.2";
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    FieldLabel { dark: root.dark; text: "热键"; }
+                    LineEdit {
+                        height: 32px;
+                        text <=> root.hotkey;
+                        placeholder-text: "Ctrl+Alt+T";
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    FieldLabel { dark: root.dark; text: "方向"; }
+                    ComboBox {
+                        height: 32px;
+                        model: ["自动判断", "英译中", "中译英"];
+                        current-index <=> root.direction-index;
+                        min-width: 160px;
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    FieldLabel { dark: root.dark; text: "代理"; }
+                    LineEdit {
+                        height: 32px;
+                        text <=> root.proxy;
+                        placeholder-text: "留空使用系统代理";
+                    }
+                }
+
+                Rectangle { height: 6px; }
+
+                HorizontalLayout {
+                    spacing: 16px;
+                    CheckBox {
+                        text: "松手即译";
+                        checked <=> root.release-to-translate;
+                    }
+                    CheckBox {
+                        text: "开机自启";
+                        checked <=> root.launch-at-login;
+                    }
+                }
+
+                HorizontalLayout {
+                    height: 34px;
+                    spacing: 8px;
+                    Button {
+                        text: "打开术语表";
+                        clicked => { root.glossary(); }
+                    }
+                    Button {
+                        text: "清空缓存";
+                        clicked => { root.clear-cache(); }
+                    }
+                    Button {
+                        text: root.testing ? "连接中…" : "测试连接";
+                        enabled: !root.testing;
+                        clicked => { root.test(); }
+                    }
+                }
             }
         }
-
-        HorizontalLayout {
-            spacing: 8px;
-            FieldLabel { text: "API Key"; }
-            LineEdit {
-                text <=> root.api-key;
-                input-type: password;
-                placeholder-text: "sk-…";
-            }
-        }
-
-        HorizontalLayout {
-            spacing: 8px;
-            FieldLabel { text: "模型"; }
-            LineEdit {
-                text <=> root.model;
-                placeholder-text: "gpt-4o-mini";
-            }
-        }
-
-        HorizontalLayout {
-            spacing: 8px;
-            FieldLabel { text: "温度"; }
-            LineEdit {
-                text <=> root.temperature;
-                placeholder-text: "0.2";
-            }
-        }
-
-        HorizontalLayout {
-            spacing: 8px;
-            FieldLabel { text: "热键"; }
-            LineEdit {
-                text <=> root.hotkey;
-                placeholder-text: "Ctrl+Alt+T";
-            }
-        }
-
-        HorizontalLayout {
-            spacing: 8px;
-            FieldLabel { text: "方向"; }
-            ComboBox {
-                model: ["自动判断", "英译中", "中译英"];
-                current-index <=> root.direction-index;
-                min-width: 160px;
-            }
-        }
-
-        HorizontalLayout {
-            spacing: 8px;
-            FieldLabel { text: "代理"; }
-            LineEdit {
-                text <=> root.proxy;
-                placeholder-text: "留空使用系统代理";
-            }
-        }
-
-        Rectangle { height: 6px; }
-
-        HorizontalLayout {
-            spacing: 16px;
-            CheckBox {
-                text: "松手即译";
-                checked <=> root.release-to-translate;
-            }
-            CheckBox {
-                text: "开机自启";
-                checked <=> root.launch-at-login;
-            }
-        }
-
-        HorizontalLayout {
-            spacing: 8px;
-            Button {
-                text: "打开术语表";
-                clicked => { root.glossary(); }
-            }
-            Button {
-                text: "清空缓存";
-                clicked => { root.clear-cache(); }
-            }
-            Button {
-                text: root.testing ? "连接中…" : "测试连接";
-                enabled: !root.testing;
-                clicked => { root.test(); }
-            }
-        }
-
-        Rectangle { height: 6px; }
 
         Text {
             text: root.status-text;
             font-size: 12px;
-            color: #555555;
+            color: root.dark ? #9aa0a6 : #555555;
             wrap: word-wrap;
-            min-height: 32px;
+            min-height: 28px;
             vertical-alignment: top;
         }
-
-        Rectangle { vertical-stretch: 1; }
 
         HorizontalLayout {
             alignment: end;
