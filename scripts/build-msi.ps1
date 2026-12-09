@@ -8,8 +8,12 @@ $ErrorActionPreference = "Stop"
 Push-Location (Join-Path $PSScriptRoot "..")
 try {
     $mingw = Join-Path $env:USERPROFILE "tools\mingw64\bin"
-    if (Test-Path $mingw) {
-        $env:PATH = "$mingw;$env:PATH"
+    $cargoBin = Join-Path $env:USERPROFILE ".cargo\bin"
+    $dotnetTools = Join-Path $env:USERPROFILE ".dotnet\tools"
+    foreach ($dir in @($mingw, $cargoBin, $dotnetTools)) {
+        if (Test-Path $dir) {
+            $env:PATH = "$dir;$env:PATH"
+        }
     }
 
     & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "build-release.ps1")
