@@ -3,6 +3,9 @@ use std::path::PathBuf;
 fn main() {
     slint_build::compile("ui/main.slint").unwrap();
 
+    // Window icon, tray icon and Explorer metadata come from one resource.
+    let _ = embed_resource::compile("assets/app.rc", embed_resource::NONE);
+
     // `include_modules!()` can only point at one generated file, so the popup is
     // compiled separately and included from `src/popup.rs` by path.
     let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));

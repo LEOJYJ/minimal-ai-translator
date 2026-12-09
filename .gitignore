@@ -5,3 +5,4 @@ target/
 *.user
 .superpowers/
 spike/
+dist/

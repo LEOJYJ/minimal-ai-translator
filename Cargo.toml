@@ -39,6 +39,7 @@ winreg = "0.52"
 
 [build-dependencies]
 slint-build = "=1.19.1"
+embed-resource = "3"
 
 [profile.release]
 opt-level = "s"

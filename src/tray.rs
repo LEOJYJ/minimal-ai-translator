@@ -334,11 +334,25 @@ fn dispatch(menu: Menu) {
     });
 }
 
+/// Load the application icon embedded from `assets/icon.ico` (resource id 1),
+/// falling back to the generic application icon.
+pub fn app_icon() -> HICON {
+    unsafe {
+        if let Ok(module) = GetModuleHandleW(None) {
+            if let Ok(icon) = LoadIconW(Some(HINSTANCE(module.0)), PCWSTR(1 as *const u16)) {
+                return icon;
+            }
+        }
+        LoadIconW(None, IDI_APPLICATION).unwrap_or_default()
+    }
+}
+
 /// Add the notification icon.
 unsafe fn add_icon(hwnd: HWND) -> bool {
-    let Ok(icon) = LoadIconW(None, IDI_APPLICATION) else {
+    let icon = app_icon();
+    if icon.is_invalid() {
         return false;
-    };
+    }
     let mut data = icon_data(hwnd, icon);
     copy_wide(&mut data.szTip, "AiTranslate");
     Shell_NotifyIconW(NIM_ADD, &data).as_bool()

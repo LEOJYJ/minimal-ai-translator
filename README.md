@@ -47,6 +47,34 @@ token,词元
 - 以 `#` 开头的行会被忽略。
 - 改完文件不需要重启，下一次翻译自动读取。
 
+## 安装包
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-msi.ps1
+```
+
+产物：`dist/AiTranslate-2.0.0-x64.msi`（约 5.8MB）。
+
+- 按用户安装，不需要管理员权限；程序装到 `%LOCALAPPDATA%\Programs\AiTranslate`，开始菜单创建快捷方式。
+- 卸载不删除 `%APPDATA%\AiTranslateTools` 里的设置、术语表和缓存。
+- 依赖 WiX 5（v6/v7 需接受付费的 OSMF 协议，不用）：
+
+```powershell
+dotnet tool install --global wix --version 5.0.2
+wix extension add -g WixToolset.UI.wixext/5.0.2
+```
+
+## 图标
+
+`assets/icon.ico` 由 `scripts/make-icon.ps1` 生成：16/20/24/32/40/48/64/128/256 共 9 档，深色圆角方块 + A↔文，小尺寸只保留双箭头。
+
+图标已编入 exe 资源（资源管理器、托盘、设置窗口任务栏共用），MSI 快捷方式也用它。改配色或字形后重新运行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/make-icon.ps1
+cargo build --release
+```
+
 ## 从源码构建
 
 ```bash
@@ -57,7 +85,8 @@ cargo ship
 
 - 产物：`target/release/ait.exe`。
 - `cargo ship` 构建 release 并跑体积门禁（`scripts/check-size.ps1`，预算 15MB）。
-- 自动测试 69 个（含热键解析、拖动判定、UIA/剪贴板、流式管线、设置、缓存）。
+- 自动测试 72 个（含热键解析、拖动判定、UIA/剪贴板、流式管线、设置、缓存）。
+- 构建需要 `windres`（MinGW binutils）在 PATH 里，用于编译 `assets/app.rc`。
 
 ## 实测数据
 
@@ -65,7 +94,7 @@ cargo ship
 
 | 指标 | 实测值 |
 | --- | --- |
-| exe 体积 | 11.55MB（12,113,408 字节），预算 15MB |
+| exe 体积 | 11.57MB（12,135,936 字节），预算 15MB |
 | 私有内存（启动后空闲 5s） | 3.50–3.56MB |
 | 工作集（启动后空闲 5s） | 17.34–17.40MB |
 | 冷启动（3 次取中位） | 46ms（45 / 46 / 476ms） |

@@ -20,6 +20,35 @@ mod ui {
 
 use ui::SettingsWindow as SettingsWindowUi;
 
+/// Put the application icon on the window's title bar and taskbar button.
+fn apply_window_icon(ui: &SettingsWindowUi) {
+    use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, ICON_BIG, ICON_SMALL, WM_SETICON};
+
+    let Some(raw) = crate::popup::hwnd_of(ui.window()) else {
+        return;
+    };
+    let icon = crate::tray::app_icon();
+    if icon.is_invalid() {
+        return;
+    }
+    let hwnd = HWND(raw as *mut core::ffi::c_void);
+    unsafe {
+        SendMessageW(
+            hwnd,
+            WM_SETICON,
+            Some(WPARAM(ICON_BIG as usize)),
+            Some(LPARAM(icon.0 as isize)),
+        );
+        SendMessageW(
+            hwnd,
+            WM_SETICON,
+            Some(WPARAM(ICON_SMALL as usize)),
+            Some(LPARAM(icon.0 as isize)),
+        );
+    }
+}
+
 /// Callbacks and last-loaded values shared by the UI handlers.
 struct Shared {
     ui: SettingsWindowUi,
@@ -84,6 +113,7 @@ impl SettingsWindow {
         ui.set_status_text("".into());
         ui.set_testing(false);
         let _ = ui.show();
+        apply_window_icon(ui);
     }
 
     /// Hide the window without destroying it.

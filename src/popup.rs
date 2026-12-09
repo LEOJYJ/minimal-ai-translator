@@ -576,15 +576,20 @@ fn clean_source(source: &str) -> String {
     source.replace('\r', " ").replace('\n', " ")
 }
 
-/// Read the Win32 handle from the Slint window.
-fn native_hwnd(window: &PopupWindow) -> Option<isize> {
+/// Read the Win32 handle from a Slint window.
+pub(crate) fn hwnd_of(window: &slint::Window) -> Option<isize> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-    let handle = window.window().window_handle();
+    let handle = window.window_handle();
     match handle.window_handle().ok()?.as_raw() {
         RawWindowHandle::Win32(win32) => Some(win32.hwnd.get()),
         _ => None,
     }
+}
+
+/// Read the Win32 handle from the Slint window.
+fn native_hwnd(window: &PopupWindow) -> Option<isize> {
+    hwnd_of(window.window())
 }
 
 /// Foreground window as a raw handle value.
