@@ -1,7 +1,7 @@
-use ait::glossary::{match_terms, sha12, GlossaryEntry, GlossaryStore};
-use ait::translate::detect::Direction;
+use minimal_ai_translator::glossary::{match_terms, sha12, GlossaryEntry, GlossaryStore};
+use minimal_ai_translator::translate::detect::Direction;
 fn store(csv: &str) -> GlossaryStore {
-    let dir = std::env::temp_dir().join(format!("ait-gloss-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("mat-gloss-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let p = dir.join(format!("g{}.csv", csv.len()));
     std::fs::write(&p, csv).unwrap();

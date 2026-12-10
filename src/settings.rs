@@ -112,7 +112,7 @@ pub fn save(settings: &Settings, dir: &Path) -> std::io::Result<()> {
     std::fs::write(dir.join(SETTINGS_FILE), json)
 }
 
-/// Application data directory, `%APPDATA%\AiTranslateTools`.
+/// Application data directory, `%APPDATA%\MinimalAITranslator`.
 ///
 /// When `APPDATA` is unset the system temporary directory is used instead.
 pub fn data_dir() -> PathBuf {

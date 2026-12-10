@@ -1,4 +1,4 @@
-//! Core library for the AiTranslateTools desktop translator.
+//! Core library for the MinimalAITranslator desktop translator.
 //!
 //! All feature modules hang off this crate root; the binary is a thin shell.
 
@@ -16,7 +16,7 @@ pub mod tray;
 pub mod win;
 
 /// Human-readable application name.
-pub const APP_NAME: &str = "AiTranslateTools";
+pub const APP_NAME: &str = "MinimalAITranslator";
 
 /// Release binary size budget, in megabytes.
 pub const SIZE_BUDGET_MB: u64 = 15;

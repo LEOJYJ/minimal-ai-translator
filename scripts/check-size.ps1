@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 if ([string]::IsNullOrEmpty($ExePath)) {
-    $ExePath = Join-Path $PSScriptRoot "..\target\release\ait.exe"
+    $ExePath = Join-Path $PSScriptRoot "..\target\release\minimal-ai-translator.exe"
 }
 
 if (-not (Test-Path -LiteralPath $ExePath)) {

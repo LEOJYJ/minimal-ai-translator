@@ -1,4 +1,4 @@
-use ait::translate::sse::parse_sse_line;
+use minimal_ai_translator::translate::sse::parse_sse_line;
 #[test] fn extracts_content_delta() {
     assert_eq!(parse_sse_line(r#"data: {"choices":[{"delta":{"content":"你"}}]}"#).as_deref(), Some("你"));
 }

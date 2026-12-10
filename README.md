@@ -1,4 +1,4 @@
-# AiTranslate
+# Minimal AI Translator
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-lightgrey.svg)](#系统要求)
@@ -26,10 +26,10 @@ Windows 10 1809+ / Windows 11，x64。不需要管理员权限。
 
 ## 安装
 
-到 [Releases](../../releases) 下载 `AiTranslate-x.y.z-x64.msi`，双击安装。
+到 [Releases](../../releases) 下载 `MinimalAITranslator-x.y.z-x64.msi`，双击安装。
 
-- 按用户安装，程序在 `%LOCALAPPDATA%\Programs\AiTranslate`，创建开始菜单和桌面快捷方式。
-- 卸载不会删除 `%APPDATA%\AiTranslateTools` 里的设置、术语表和缓存。
+- 按用户安装，程序在 `%LOCALAPPDATA%\Programs\MinimalAITranslator`，创建开始菜单和桌面快捷方式。
+- 卸载不会删除 `%APPDATA%\MinimalAITranslator` 里的设置、术语表和缓存。
 
 ## 快速开始
 
@@ -60,7 +60,7 @@ Windows 10 1809+ / Windows 11，x64。不需要管理员权限。
 
 ## 术语表
 
-CSV 文件：`%APPDATA%\AiTranslateTools\glossary.csv`，设置页「打开术语表」可直接编辑。
+CSV 文件：`%APPDATA%\MinimalAITranslator\glossary.csv`，设置页「打开术语表」可直接编辑。
 
 ```csv
 source,target
@@ -73,7 +73,7 @@ LLM,大语言模型
 
 ## 数据与隐私
 
-所有数据都在本机 `%APPDATA%\AiTranslateTools`：
+所有数据都在本机 `%APPDATA%\MinimalAITranslator`：
 
 | 文件 | 内容 |
 | --- | --- |
@@ -112,7 +112,7 @@ cargo test
 cargo ship        # 构建 + 体积门禁（15MB）
 ```
 
-- 产物：`target/release/ait.exe`。
+- 产物：`target/release/minimal-ai-translator.exe`。
 - 默认 MSVC 工具链即可，但 exe 图标需要 `rc.exe`（Visual Studio 生成工具）或 `windres`（MinGW binutils）在 PATH 中；找不到时构建仍成功，只是没有图标。
 - 国内网络可给 cargo 配镜像；本项目开发时用 `x86_64-pc-windows-gnu` + MinGW-w64。
 

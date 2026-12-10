@@ -3,10 +3,10 @@
 //! The five tests from the task brief are kept verbatim; `key_matches_v1_literal`
 //! pins the cache-key byte format to the v1 (C#) implementation.
 
-use ait::cache::{compute_key, TranslationCache, MAX_ENTRIES};
-use ait::translate::detect::Direction;
+use minimal_ai_translator::cache::{compute_key, TranslationCache, MAX_ENTRIES};
+use minimal_ai_translator::translate::detect::Direction;
 fn tmp() -> std::path::PathBuf {
-    std::env::temp_dir().join(format!("ait-cache-{}-{}.db", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()))
+    std::env::temp_dir().join(format!("mat-cache-{}-{}.db", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()))
 }
 fn key(sent: &str) -> String { compute_key(sent, Direction::EnToZh, "m", "u", 0.2, "empty", 1) }
 #[test] fn key_is_64_lower_hex() {

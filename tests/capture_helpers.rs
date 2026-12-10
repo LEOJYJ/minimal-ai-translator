@@ -1,5 +1,5 @@
-use ait::capture::clipboard::{accept_after_copy, fallback_allowed, text_from_utf16_bytes};
-use ait::capture::uia::{is_full_value_selection, normalize_selected};
+use minimal_ai_translator::capture::clipboard::{accept_after_copy, fallback_allowed, text_from_utf16_bytes};
+use minimal_ai_translator::capture::uia::{is_full_value_selection, normalize_selected};
 
 #[test]
 fn normalize_trims_and_rejects_blank() {

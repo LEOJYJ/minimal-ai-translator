@@ -1,8 +1,8 @@
-use ait::settings::{clear_secret, load_secret, save_secret};
+use minimal_ai_translator::settings::{clear_secret, load_secret, save_secret};
 
 #[test]
 fn clearing_removes_the_stored_secret() {
-    let dir = std::env::temp_dir().join(format!("ait-secret-clear-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("mat-secret-clear-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("secret.bin");

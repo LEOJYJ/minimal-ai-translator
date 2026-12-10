@@ -156,23 +156,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ait"
-version = "1.0.0"
-dependencies = [
- "embed-resource",
- "raw-window-handle",
- "reqwest",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
- "slint",
- "slint-build",
- "windows",
- "winreg 0.52.0",
-]
-
-[[package]]
 name = "allocator-api2"
 version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2853,6 +2836,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a"
 dependencies = [
  "autocfg",
+]
+
+[[package]]
+name = "minimal-ai-translator"
+version = "1.0.0"
+dependencies = [
+ "embed-resource",
+ "raw-window-handle",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "slint",
+ "slint-build",
+ "windows",
+ "winreg 0.52.0",
 ]
 
 [[package]]

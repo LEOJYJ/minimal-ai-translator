@@ -1,4 +1,4 @@
-use ait::translate::client::{pick_proxy, stream_chat, ClientConfig, TranslateError};
+use minimal_ai_translator::translate::client::{pick_proxy, stream_chat, ClientConfig, TranslateError};
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::sync::atomic::AtomicU64;

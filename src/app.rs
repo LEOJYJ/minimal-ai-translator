@@ -499,7 +499,7 @@ fn sync_run_entry(enabled: bool) {
     use winreg::RegKey;
 
     const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-    const RUN_VALUE: &str = "AiTranslateTools";
+    const RUN_VALUE: &str = "MinimalAITranslator";
 
     let Ok(key) = RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(RUN_KEY, KEY_SET_VALUE)
     else {
@@ -530,10 +530,10 @@ impl InstanceGuard {
     /// makes [`run`] exit immediately.
     fn acquire() -> Option<Self> {
         unsafe {
-            let mutex = CreateMutexW(None, false, w!("AiTranslateTools.SingleInstance")).ok()?;
+            let mutex = CreateMutexW(None, false, w!("MinimalAITranslator.SingleInstance")).ok()?;
             let already_running = GetLastError() == ERROR_ALREADY_EXISTS;
             let event =
-                CreateEventW(None, false, false, w!("AiTranslateTools.ShowSettings")).ok()?;
+                CreateEventW(None, false, false, w!("MinimalAITranslator.ShowSettings")).ok()?;
 
             if already_running {
                 let _ = SetEvent(event);

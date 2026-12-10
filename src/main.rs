@@ -3,13 +3,13 @@
 //! Thin desktop shell entry point.
 
 fn main() {
-    ait::init_diagnostics();
+    minimal_ai_translator::init_diagnostics();
     if std::env::args().nth(1).as_deref() == Some("--capture") {
         capture_diagnostic();
         return;
     }
-    if let Err(error) = ait::app::run() {
-        ait::log_diagnostic(&format!("startup failed: {error}"));
+    if let Err(error) = minimal_ai_translator::app::run() {
+        minimal_ai_translator::log_diagnostic(&format!("startup failed: {error}"));
     }
 }
 
@@ -17,7 +17,7 @@ fn main() {
 ///
 /// Prints `CAPTURE src=uia|clipboard|none chars=<n> ms=<n>` and exits.
 fn capture_diagnostic() {
-    use ait::capture::{clipboard::capture_via_clipboard, uia::UiaReader};
+    use minimal_ai_translator::capture::{clipboard::capture_via_clipboard, uia::UiaReader};
 
     let start = std::time::Instant::now();
     let uia = UiaReader::new().and_then(|reader| reader.read_selected_text());
@@ -28,5 +28,5 @@ fn capture_diagnostic() {
     let source = if text.is_some() { source } else { "none" };
     let chars = text.as_ref().map_or(0, |text| text.chars().count());
     let elapsed = start.elapsed().as_millis();
-    ait::log_diagnostic(&format!("CAPTURE src={source} chars={chars} ms={elapsed}"));
+    minimal_ai_translator::log_diagnostic(&format!("CAPTURE src={source} chars={chars} ms={elapsed}"));
 }

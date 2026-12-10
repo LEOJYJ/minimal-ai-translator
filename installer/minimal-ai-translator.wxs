@@ -1,19 +1,19 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
-  <!-- Per-user MSI: installs under %LOCALAPPDATA%\Programs\AiTranslate without
-       administrator rights. User data in %APPDATA%\AiTranslateTools is left
+  <!-- Per-user MSI: installs under %LOCALAPPDATA%\Programs\MinimalAITranslator without
+       administrator rights. User data in %APPDATA%\MinimalAITranslator is left
        untouched on uninstall. -->
-  <Package Name="AiTranslate"
-           Manufacturer="AiTranslateTools"
+  <Package Name="Minimal AI Translator"
+           Manufacturer="MinimalAITranslator"
            Version="1.0.0"
-           UpgradeCode="01A25839-FB65-7A05-A002-1E8733CFD5F4"
+           UpgradeCode="0673DC4E-DD16-4B0E-92A5-77941DB77FE4"
            Scope="perUser"
            Language="2052"
            Codepage="65001"
            InstallerVersion="500"
            Compressed="yes">
 
-    <MajorUpgrade DowngradeErrorMessage="已安装更新版本的 AiTranslate，请先卸载后再安装。" />
+    <MajorUpgrade DowngradeErrorMessage="已安装更新版本的 Minimal AI Translator，请先卸载后再安装。" />
     <MediaTemplate EmbedCab="yes" />
 
     <Icon Id="AppIcon" SourceFile="assets\icon.ico" />
@@ -23,42 +23,42 @@
 
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsFolder" Name="Programs">
-        <Directory Id="INSTALLFOLDER" Name="AiTranslate" />
+        <Directory Id="INSTALLFOLDER" Name="MinimalAITranslator" />
       </Directory>
     </StandardDirectory>
 
     <StandardDirectory Id="ProgramMenuFolder">
-      <Directory Id="AppMenuFolder" Name="AiTranslate" />
+      <Directory Id="AppMenuFolder" Name="MinimalAITranslator" />
     </StandardDirectory>
 
     <StandardDirectory Id="DesktopFolder" />
 
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
-      <Component Id="MainExecutable" Guid="01A25839-FB70-72BD-9D77-085E6C15F2EF">
-        <File Id="AitExe" Source="$(var.ReleaseDir)\ait.exe" KeyPath="yes" />
+      <Component Id="MainExecutable" Guid="A7A006E7-A9E3-458F-83E3-4F8CFAE9B533">
+        <File Id="AitExe" Source="$(var.ReleaseDir)\minimal-ai-translator.exe" KeyPath="yes" />
       </Component>
     </ComponentGroup>
 
     <ComponentGroup Id="Shortcuts">
-      <Component Id="StartMenuShortcut" Guid="01A25839-FB70-781D-82B3-82963E96A655" Directory="AppMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="6EF46E92-B3B0-4EDD-8EEB-12E1B122A0A6" Directory="AppMenuFolder">
         <Shortcut Id="StartMenuLink"
-                  Name="AiTranslate"
+                  Name="Minimal AI Translator"
                   Description="划词翻译"
-                  Target="[INSTALLFOLDER]ait.exe"
+                  Target="[INSTALLFOLDER]minimal-ai-translator.exe"
                   WorkingDirectory="INSTALLFOLDER"
                   Icon="AppIcon" />
         <RemoveFolder Id="RemoveAppMenuFolder" Directory="AppMenuFolder" On="uninstall" />
-        <RegistryValue Root="HKCU" Key="Software\AiTranslateTools" Name="InstalledVersion"
+        <RegistryValue Root="HKCU" Key="Software\MinimalAITranslator" Name="InstalledVersion"
                        Type="string" Value="1.0.0" KeyPath="yes" />
       </Component>
-      <Component Id="DesktopShortcut" Guid="01A2584A-C1A7-74F2-8E87-809AD076B336" Directory="DesktopFolder">
+      <Component Id="DesktopShortcut" Guid="2A7B1E0F-BABD-4020-943C-E3038B66839D" Directory="DesktopFolder">
         <Shortcut Id="DesktopLink"
-                  Name="AiTranslate"
+                  Name="Minimal AI Translator"
                   Description="划词翻译"
-                  Target="[INSTALLFOLDER]ait.exe"
+                  Target="[INSTALLFOLDER]minimal-ai-translator.exe"
                   WorkingDirectory="INSTALLFOLDER"
                   Icon="AppIcon" />
-        <RegistryValue Root="HKCU" Key="Software\AiTranslateTools" Name="DesktopShortcut"
+        <RegistryValue Root="HKCU" Key="Software\MinimalAITranslator" Name="DesktopShortcut"
                        Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </ComponentGroup>

@@ -1,4 +1,4 @@
-use ait::popup::drag_target;
+use minimal_ai_translator::popup::drag_target;
 
 #[test]
 fn equal_cursor_keeps_anchor_window_position() {

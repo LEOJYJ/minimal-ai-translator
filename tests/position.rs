@@ -1,4 +1,4 @@
-use ait::capture::position::{place, Rect};
+use minimal_ai_translator::capture::position::{place, Rect};
 const AREA: Rect = Rect { left: 0, top: 0, width: 1920, height: 1040 };
 #[test]
 fn places_below_right_of_cursor_with_gap() {

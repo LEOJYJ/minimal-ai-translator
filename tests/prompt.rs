@@ -1,5 +1,5 @@
-use ait::translate::detect::Direction;
-use ait::translate::prompt::{build_system_prompt, truncate, MAX_INPUT_CHARS, PROMPT_VERSION};
+use minimal_ai_translator::translate::detect::Direction;
+use minimal_ai_translator::translate::prompt::{build_system_prompt, truncate, MAX_INPUT_CHARS, PROMPT_VERSION};
 #[test] fn version_is_one() { assert_eq!(PROMPT_VERSION, 1); }
 #[test] fn prompt_forbids_explanation_and_keeps_markdown() {
     let p = build_system_prompt(Direction::EnToZh, &[]);

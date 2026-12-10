@@ -1,4 +1,4 @@
-use ait::capture::filter::{should_translate_hotkey, should_translate_release};
+use minimal_ai_translator::capture::filter::{should_translate_hotkey, should_translate_release};
 use std::time::Duration;
 const OK: Duration = Duration::from_millis(1000);
 #[test]

@@ -1,11 +1,11 @@
 [package]
-name = "ait"
+name = "minimal-ai-translator"
 version = "1.0.0"
 edition = "2021"
 build = "build.rs"
 
 [lib]
-name = "ait"
+name = "minimal_ai_translator"
 
 [[bin]]
 name = "ship"

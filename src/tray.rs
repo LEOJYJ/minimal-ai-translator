@@ -202,7 +202,7 @@ fn create_window() -> Option<HWND> {
         let class = WNDCLASSW {
             lpfnWndProc: Some(window_proc),
             hInstance: instance.unwrap_or_default(),
-            lpszClassName: w!("AiTranslateToolsControl"),
+            lpszClassName: w!("MinimalAITranslatorControl"),
             ..Default::default()
         };
         unsafe {
@@ -213,8 +213,8 @@ fn create_window() -> Option<HWND> {
     unsafe {
         CreateWindowExW(
             WINDOW_EX_STYLE(WS_EX_TOOLWINDOW.0),
-            w!("AiTranslateToolsControl"),
-            w!("AiTranslateTools"),
+            w!("MinimalAITranslatorControl"),
+            w!("MinimalAITranslator"),
             WINDOW_STYLE(WS_POPUP.0),
             0,
             0,
@@ -354,7 +354,7 @@ unsafe fn add_icon(hwnd: HWND) -> bool {
         return false;
     }
     let mut data = icon_data(hwnd, icon);
-    copy_wide(&mut data.szTip, "AiTranslate");
+    copy_wide(&mut data.szTip, "Minimal AI Translator");
     Shell_NotifyIconW(NIM_ADD, &data).as_bool()
 }
 
@@ -392,7 +392,7 @@ unsafe fn show_balloon(hwnd: HWND, text: &str) {
         uFlags: NIF_INFO,
         ..Default::default()
     };
-    copy_wide(&mut data.szInfoTitle, "AiTranslate");
+    copy_wide(&mut data.szInfoTitle, "Minimal AI Translator");
     copy_wide(&mut data.szInfo, text);
     data.dwInfoFlags = NIIF_INFO;
     let _ = Shell_NotifyIconW(NIM_MODIFY, &data);

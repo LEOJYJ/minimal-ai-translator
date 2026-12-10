@@ -1,7 +1,7 @@
-use ait::settings::{load, save, load_secret, save_secret, parse_popup_seconds, Settings};
-use ait::translate::detect::Direction;
+use minimal_ai_translator::settings::{load, save, load_secret, save_secret, parse_popup_seconds, Settings};
+use minimal_ai_translator::translate::detect::Direction;
 fn dir() -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("ait-set-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let d = std::env::temp_dir().join(format!("mat-set-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
     std::fs::create_dir_all(&d).unwrap(); d
 }
 #[test] fn defaults_match_spec() {

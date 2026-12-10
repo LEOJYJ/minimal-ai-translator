@@ -12,12 +12,12 @@ BEGIN
     BEGIN
         BLOCK "080404b0"
         BEGIN
-            VALUE "CompanyName", "AiTranslateTools"
-            VALUE "FileDescription", "AiTranslate - 划词翻译"
+            VALUE "CompanyName", "MinimalAITranslator"
+            VALUE "FileDescription", "Minimal AI Translator - 划词翻译"
             VALUE "FileVersion", "1.0.0"
-            VALUE "InternalName", "ait"
-            VALUE "OriginalFilename", "ait.exe"
-            VALUE "ProductName", "AiTranslate"
+            VALUE "InternalName", "minimal-ai-translator"
+            VALUE "OriginalFilename", "minimal-ai-translator.exe"
+            VALUE "ProductName", "Minimal AI Translator"
             VALUE "ProductVersion", "1.0.0"
         END
     END
